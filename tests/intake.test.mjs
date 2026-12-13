@@ -235,7 +235,7 @@ test("Vietnamese copy covers all literal UI text, service choices, and validatio
   }
   visit(file);
   for (const value of [...Object.values(serviceLabels), ...Object.values(intentLabels), ...Object.values(feedbackTopicLabels), ...ratingLabels, "Housing", "Jobs", "Paperwork", "Leave feedback", "Request help", "Both"]) check(value);
-  for (const name of ["../lib/intake.ts", "../app/api/submissions/route.ts", "../lib/staff-auth.ts", "../lib/qr.ts", "../app/api/staff/qr/route.ts"]) {
+  for (const name of ["../lib/intake.ts", "../app/api/submissions/route.ts", "../lib/staff-auth.ts", "../lib/qr.ts", "../lib/qr-upload.ts", "../app/api/staff/qr/route.ts"]) {
     const source = ts.createSourceFile(name, await readFile(new URL(name, import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
     function errors(node) {
       if (ts.isPropertyAssignment(node) && node.name.getText(source) === "error") textBranches(node.initializer);

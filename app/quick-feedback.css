@@ -76,6 +76,8 @@
 .quick-purpose input, .quick-service-options input, .quick-stars input, .quick-topic-options input { position: absolute; inset: 0; height: 100%; width: 100%; opacity: 0; cursor: pointer; margin: 0; }
 .quick-purpose label.active { background: var(--quick-action); color: var(--quick-on-action); box-shadow: 0 1px 4px #3543270d; }
 .quick-purpose label:has(input:focus-visible), .quick-service-options label:has(input:focus-visible), .quick-stars label:has(input:focus-visible), .quick-topic-options label:has(input:focus-visible) { outline: 2px solid var(--quick-focus); outline-offset: 3px; }
+.quick-answers { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.quick-purpose label:has(input:disabled), .quick-answers:disabled label { cursor: default; }
 .quick-form { padding: 27px 30px 22px; background: var(--card); border: 1px solid var(--line); border-radius: 19px; box-shadow: 0 4px 18px #283b2005; scroll-margin-top: 20px; }
 .quick-context { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: start; }
 .quick-field { min-width: 0; }

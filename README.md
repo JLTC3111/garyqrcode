@@ -99,9 +99,11 @@ The Gary network links open `https://garyhome.vn`, `https://visa.garyhome.vn`, a
 
 An authorized database operator sets up approved assignments by adding each user's Auth UUID with `active` set to `true`. Setting `active` to `false` revokes QR access on the next protected request. The migration starts with an empty editor table. Signed-in users can read their own active assignment and database operators manage assignments.
 
-Staff can generate a branded QR for an HTTPS destination or upload a PNG QR image up to 1 MB. Images are stored in the private Supabase `customer-connect-qr` bucket; the current pointer and last editor are stored in `customer_connect.site_qr_codes`. Public endpoints expose the current QR image and destination, not staff details. Version checks prevent simultaneous edits from silently overwriting each other. Previous image objects are retained; failed competing saves clean up their unused uploads.
+Staff can generate a branded QR for an HTTPS destination or upload a static PNG up to 1 MB, with each side between 100 and 2,048 pixels. Before storage, the server decodes the image and checks for a single readable QR matching the entered HTTPS destination. Staff should scan the preview before saving.
 
-The QR card loads the latest available code and offers the bundled QR for `https://connect.garyhome.vn/customer` when the database or image is unavailable. A versioned download serves the corresponding stored QR and file format. Requests for a missing historical version return 404.
+Images are stored in the private Supabase `customer-connect-qr` bucket. The current pointer and last editor are stored in `customer_connect.site_qr_codes`. Public endpoints expose the QR image and destination. Each preview is tied to the version the editor reviewed. Only a confirmed version conflict triggers cleanup of the losing upload. If the server loses the database reply, it rechecks the saved version and image key and retains the image in case it was published.
+
+The QR card displays the destination and enables download after the image loads. It labels the bundled QR as the default for `https://connect.garyhome.vn/customer` when the database or image is unavailable. A versioned download serves the corresponding stored QR and file format. Requests for a missing historical version return 404.
 
 The server uses the publishable key and the user's token for staff authorization. The Storage secret stays on the server for QR image reads and authorized staff writes.
 

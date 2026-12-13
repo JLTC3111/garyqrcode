@@ -3281,7 +3281,9 @@ html[lang=vi] .hero .eyebrow {
   margin: 12px 0 9px;
   line-height: 1.35;
 }
+.qr-share-copy { min-width: 0; }
 .qr-share-copy > p {
+  overflow-wrap: anywhere;
   max-width: 380px;
   font-size: 12px;
   line-height: 1.8;

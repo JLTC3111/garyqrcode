@@ -71,7 +71,7 @@ globalThis.fetch = async (input, init = {}) => {
   throw new Error(`Unexpected network request in QR tests: ${method} ${url.pathname}`);
 };
 await mkdir(new URL("../.sites-runtime/qa/qr", import.meta.url), { recursive: true });
-await build({ entryPoints: { staff: "app/api/staff/qr/route.ts", public: "app/api/qr/route.ts", image: "app/api/qr/image/route.ts", config: "app/api/staff/config/route.ts", utils: "lib/qr.ts" }, outdir: ".sites-runtime/qa/qr", bundle: true, platform: "node", format: "esm", target: "es2022", outExtension: { ".js": ".mjs" }, plugins: [databaseTestPlugin("__qrTestDb")] });
+await build({ entryPoints: { staff: "app/api/staff/qr/route.ts", public: "app/api/qr/route.ts", image: "app/api/qr/image/route.ts", config: "app/api/staff/config/route.ts", utils: "lib/qr.ts" }, outdir: ".sites-runtime/qa/qr", bundle: true, platform: "node", external: ["sharp"], format: "esm", target: "es2022", outExtension: { ".js": ".mjs" }, plugins: [databaseTestPlugin("__qrTestDb")] });
 const staffRoute = await import("../.sites-runtime/qa/qr/staff.mjs");
 const publicRoute = await import("../.sites-runtime/qa/qr/public.mjs");
 const imageRoute = await import("../.sites-runtime/qa/qr/image.mjs");

@@ -2,7 +2,8 @@ import { getQrStorage, qrAssetKey, qrImageTypes } from "@/lib/qr-storage";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { siteQrCodes } from "@/db/schema";
-import { MAX_QR_UPLOAD, QR_ID, normalizeQrDestination, qrSvg, validateQrPng } from "@/lib/qr";
+import { MAX_QR_UPLOAD, QR_ID, normalizeQrDestination, qrSvg } from "@/lib/qr";
+import { validateQrUpload } from "@/lib/qr-upload";
 import { currentQrRecord, publicQr } from "@/lib/qr-store";
 import { requireQrEditor, StaffError, staffErrorResponse } from "@/lib/staff-auth";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,6 @@ export async function GET(request: Request) {
   catch (error) { return staffErrorResponse(error); }
 }
 export async function POST(request: Request) {
-  let newKey: string | null = null;
   try {
     const staff = await requireQrEditor(request);
     const storage = getQrStorage();
@@ -39,22 +39,34 @@ export async function POST(request: Request) {
       const file = form.get("image");
       if (!(file instanceof File) || file.type !== "image/png" || file.size > MAX_QR_UPLOAD) throw new StaffError("Upload a PNG image up to 1 MB.");
       bytes = new Uint8Array(await file.arrayBuffer());
-      try { validateQrPng(bytes); destination = normalizeQrDestination(form.get("destination")); } catch (error) { throw new StaffError((error as Error).message); }
+      try { destination = normalizeQrDestination(form.get("destination")); await validateQrUpload(bytes, destination); } catch (error) { throw new StaffError((error as Error).message); }
       expectedVersion = form.get("expectedVersion"); mimeType = qrImageTypes.png; mode = "upload";
     } else throw new StaffError("Choose a QR code to save.", 415);
     if (typeof expectedVersion !== "string" || expectedVersion.length > 80) throw new StaffError("Reload the current QR code before saving.", 409);
     const existing = await currentQrRecord();
     if ((existing?.version || "default") !== expectedVersion) throw new StaffError("The QR code changed. Reload it before saving your replacement.", 409);
-    const version = crypto.randomUUID(); newKey = qrAssetKey(version, mode === "upload" ? "png" : "svg");
+    const db = getDb();
+    const version = crypto.randomUUID();
+    const newKey = qrAssetKey(version, mode === "upload" ? "png" : "svg");
     await storage.put(newKey, bytes, mimeType);
     const record = { id: QR_ID, destination, assetKey: newKey, mimeType, version, mode, updatedBy: staff.userId, updatedAt: new Date() };
-    const db = getDb();
-    const saved = existing ? await db.update(siteQrCodes).set(record).where(and(eq(siteQrCodes.id, QR_ID), eq(siteQrCodes.version, expectedVersion))).returning() : await db.insert(siteQrCodes).values(record).onConflictDoNothing({ target: siteQrCodes.id }).returning();
-    if (!saved.length) throw new StaffError("The QR code changed. Reload it before saving your replacement.", 409);
-    newKey = null;
+    let saved: (typeof siteQrCodes.$inferSelect)[];
+    try {
+      saved = existing
+        ? await db.update(siteQrCodes).set(record).where(and(eq(siteQrCodes.id, QR_ID), eq(siteQrCodes.version, expectedVersion))).returning()
+        : await db.insert(siteQrCodes).values(record).onConflictDoNothing({ target: siteQrCodes.id }).returning();
+    } catch {
+      // A lost reply may follow a commit. A later edit may already have made this image historical.
+      const current = await currentQrRecord().catch(() => null);
+      if (current?.version === version && current.assetKey === newKey) return json({ qr: publicQr(current) });
+      throw new StaffError("We couldn’t confirm the update. Reload the current QR code before trying again.", 503);
+    }
+    if (!saved.length) {
+      try { await storage.delete(newKey); } catch { /* Only this confirmed losing upload is disposable. */ }
+      throw new StaffError("The QR code changed. Reload it before saving your replacement.", 409);
+    }
     return json({ qr: publicQr(saved[0]) });
   } catch (error) {
-    if (newKey) { try { await getQrStorage().delete(newKey); } catch { /* A failed cleanup never changes the saved QR pointer. */ } }
     return staffErrorResponse(error);
   }
 }

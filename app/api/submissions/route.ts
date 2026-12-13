@@ -29,25 +29,28 @@ export async function POST(request: Request) {
   const data = cleanSubmission(parsed.data);
   try {
     const db = getDb();
-    const existing = await db.select({ reference: customerSubmissions.reference, payload: customerSubmissions.payload }).from(customerSubmissions).where(eq(customerSubmissions.id, key)).limit(1);
-    if (existing.length) {
-      if (!isDeepStrictEqual(existing[0].payload, data)) return reply({ error: "This request has already been sent. Start a new request to make changes." }, 409);
-      return reply({ reference: existing[0].reference }, 200);
-    }
-    const reference = `GARY-${key.replaceAll("-", "").slice(0, 12).toUpperCase()}`;
-    const inserted = await db.insert(customerSubmissions).values({
-      id: key, reference, createdAt: new Date(), intent: data.intent, services: data.services,
-      representativeName: data.repName, representativeCompany: data.repCompany, representativeEmail: data.repEmail, representativePhone: data.repPhone, representativeCode: data.repCode,
-      customerName: `${data.firstName} ${data.lastName}`.trim(), customerEmail: data.email, customerPhone: data.phone, contactPreference: data.contactPreference,
-      overallRating: data.intent === "help" ? null : data.overallRating, payload: data,
-    }).onConflictDoNothing({ target: customerSubmissions.id }).returning({ reference: customerSubmissions.reference });
-    if (!inserted.length) {
-      const [saved] = await db.select({ reference: customerSubmissions.reference, payload: customerSubmissions.payload }).from(customerSubmissions).where(eq(customerSubmissions.id, key)).limit(1);
-      if (!saved || !isDeepStrictEqual(saved.payload, data)) return reply({ error: "This request has already been sent. Start a new request to make changes." }, 409);
+    const existingResponse = async () => {
+      const [saved] = await db.select({ reference: customerSubmissions.reference, payload: customerSubmissions.payload })
+        .from(customerSubmissions).where(eq(customerSubmissions.id, key)).limit(1);
+      if (!saved) return null;
+      if (!isDeepStrictEqual(saved.payload, data)) return reply({ error: "This request has already been sent. Start a new request to make changes." }, 409);
       return reply({ reference: saved.reference }, 200);
-    }
-    return reply({ reference }, 201);
-  } catch {
-    return reply({ error: "Your form hasn’t been saved yet. Please try again in a moment; your answers are still here." }, 503);
-  }
+    };
+    const existing = await existingResponse();
+    if (existing) return existing;
+    const reference = `GARY-${key.replaceAll("-", "").slice(0, 12).toUpperCase()}`;
+    try {
+      const inserted = await db.insert(customerSubmissions).values({
+        id: key, reference, createdAt: new Date(), intent: data.intent, services: data.services,
+        representativeName: data.repName, representativeCompany: data.repCompany, representativeEmail: data.repEmail, representativePhone: data.repPhone, representativeCode: data.repCode,
+        customerName: `${data.firstName} ${data.lastName}`.trim(), customerEmail: data.email, customerPhone: data.phone, contactPreference: data.contactPreference,
+        overallRating: data.intent === "help" ? null : data.overallRating, payload: data,
+      }).onConflictDoNothing({ target: customerSubmissions.id }).returning({ reference: customerSubmissions.reference });
+      if (inserted.length) return reply({ reference }, 201);
+    } catch { /* Check whether the write committed before its reply was lost. */ }
+    // A concurrent send or a lost write acknowledgement can both leave a saved row.
+    const saved = await existingResponse();
+    if (saved) return saved;
+  } catch { /* A failed lookup cannot rule out a previous commit for this key. */ }
+  return reply({ error: "We couldn’t confirm your submission. Retry the original to get your reference.", outcome: "unknown" }, 503);
 }
