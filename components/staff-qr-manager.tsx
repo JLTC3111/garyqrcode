@@ -2,15 +2,16 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ImagePlus, LoaderCircle, LogOut, Moon, QrCode, RefreshCw, ShieldCheck, Sun, Upload } from "lucide-react";
-import { translate, type Locale } from "@/lib/i18n";
-import { PREFERENCES_KEY, resolvePreferences, type Theme } from "@/lib/preferences";
+import { ArrowDownToLine, ArrowLeft, ArrowRight, Check, ImagePlus, LoaderCircle, LogOut, QrCode, RefreshCw, ShieldCheck, Upload } from "lucide-react";
+import { translate } from "@/lib/i18n";
+import { usePreferences } from "@/hooks/use-preferences";
 import { DEFAULT_QR_DESTINATION, normalizeQrDestination, qrSvg, validateQrPng, type PublicQr } from "@/lib/qr";
+import { ThemeToggle } from "./theme-toggle";
 
 type Candidate = { mode: "generate" | "upload"; destination: string; imageUrl: string; file?: File };
 type Staff = { userId: string; email: string; role: string };
 export default function StaffQrManager({ previewImage }: { previewImage?: string }) {
-  const [locale, setLocale] = useState<Locale>("en"); const [theme, setTheme] = useState<Theme>("light");
+  const { locale, theme, updatePreferences } = usePreferences();
   const t = (text: string) => translate(locale, text);
   const [loading, setLoading] = useState(!previewImage); const [busy, setBusy] = useState(false); const [error, setError] = useState(""); const [notice, setNotice] = useState("");
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [code, setCode] = useState(""); const [factorId, setFactorId] = useState("");
@@ -33,10 +34,6 @@ export default function StaffQrManager({ previewImage }: { previewImage?: string
   }, []);
 
   useEffect(() => {
-    let saved: string | null = null; try { saved = localStorage.getItem(PREFERENCES_KEY); } catch { /* Optional browser preferences. */ }
-    const preferences = resolvePreferences(location.search, saved, navigator.language, matchMedia("(prefers-color-scheme: dark)").matches);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate browser-only preferences after the server render.
-    setLocale(preferences.locale); setTheme(preferences.theme);
     if (previewImage) return;
     let active = true; let unsubscribe: (() => void) | undefined;
     fetch("/api/staff/config", { signal: AbortSignal.timeout(12000) }).then(async (response) => {
@@ -53,7 +50,7 @@ export default function StaffQrManager({ previewImage }: { previewImage?: string
     }).catch((problem) => { if (active) { setError(problem instanceof Error && problem.name !== "TypeError" ? problem.message : "Staff sign-in is not available right now. Please try again."); setLoading(false); } });
     return () => { active = false; unsubscribe?.(); client.current?.auth.stopAutoRefresh(); };
   }, [previewImage, updateSession]);
-  useEffect(() => { document.documentElement.lang = locale; document.documentElement.dataset.theme = theme; document.title = `${translate(locale, "QR code manager")} · Gary`; }, [locale, theme]);
+  useEffect(() => { document.title = `${translate(locale, "QR code manager")} · Gary`; }, [locale]);
   useEffect(() => { return () => { if (candidate?.imageUrl.startsWith("blob:")) URL.revokeObjectURL(candidate.imageUrl); }; }, [candidate]);
   useEffect(() => {
     if (!accessToken) return;
@@ -69,7 +66,7 @@ export default function StaffQrManager({ previewImage }: { previewImage?: string
           if (!factor) throw new Error("Complete your account verification in the Gary staff portal.");
           setFactorId(factor.id); setStaff(null); setError(""); return;
         }
-        throw new Error(result.error || "Active Gary staff access is required.");
+        throw new Error(result.error || "Customer Connect QR access is required.");
       }
       if (id !== requestId.current || !result.staff || !result.qr) return;
       setStaff(result.staff); setCurrent(result.qr); setDestination(result.qr.destination); setError(""); setFactorId("");
@@ -77,11 +74,6 @@ export default function StaffQrManager({ previewImage }: { previewImage?: string
     return () => controller.abort();
   }, [accessToken]);
 
-  function preferences(nextLocale: Locale, nextTheme: Theme) {
-    setLocale(nextLocale); setTheme(nextTheme);
-    try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify({locale:nextLocale,theme:nextTheme})); } catch { /* Switching works without storage. */ }
-    try { const url = new URL(location.href); url.searchParams.set("lang", nextLocale); url.searchParams.set("theme", nextTheme); history.replaceState(history.state,"",url); } catch { /* Offline preview browsers can restrict history changes. */ }
-  }
   async function signIn(event: FormEvent) {
     event.preventDefault(); if (busy) return; setBusy(true); setError("");
     try {
@@ -136,7 +128,15 @@ export default function StaffQrManager({ previewImage }: { previewImage?: string
     finally{setBusy(false);}
   }
 
-  return <div className="site-shell staff-shell"><header className="site-header"><Link className="brand" href="/" aria-label={t("Gary Customer Connect home")}><span className="brand-mark"><span/><span/><span/><span/></span><span className="brand-name">gary<span className="brand-period">.</span></span><span className="brand-divider"/><span className="brand-caption">{t("Staff access")}</span></Link><div className="header-controls"><div className="language-switch" role="group" aria-label={t("Language")}><button type="button" lang="en" aria-label="Switch to English" aria-pressed={locale==="en"} onClick={()=>preferences("en",theme)}>EN</button><button type="button" lang="vi" aria-label="Chuyển sang Tiếng Việt" aria-pressed={locale==="vi"} onClick={()=>preferences("vi",theme)}>VI</button></div><button type="button" className="theme-toggle" aria-label={t(theme==="dark"?"Switch to light mode":"Switch to dark mode")} onClick={()=>preferences(locale,theme==="dark"?"light":"dark")}>{theme==="dark"?<Sun size={17}/>:<Moon size={17}/>}</button></div></header>
+  return <div className="site-shell staff-shell"><header className="site-header"><Link className="brand" href="/" aria-label={t("Gary Customer Connect home")}><span className="brand-mark"><span/><span/><span/><span/></span><span className="brand-name">gary<span className="brand-period">.</span></span><span className="brand-divider"/><span className="brand-caption">{t("Staff access")}</span></Link>
+    <div className="header-controls">
+      <div className="language-switch" role="group" aria-label={t("Language")}>
+        <button type="button" lang="en" aria-label="Switch to English" aria-pressed={locale === "en"} onClick={() => updatePreferences("en", theme)}>EN</button>
+        <button type="button" lang="vi" aria-label="Chuyển sang Tiếng Việt" aria-pressed={locale === "vi"} onClick={() => updatePreferences("vi", theme)}>VI</button>
+      </div>
+      <ThemeToggle locale={locale} theme={theme} onChange={(next) => updatePreferences(locale, next)}/>
+    </div>
+  </header>
     <main className="staff-main"><Link className="staff-back" href="/"><ArrowLeft size={14}/>{t("Back to the customer page")}</Link><div className="staff-heading"><p className="eyebrow"><ShieldCheck size={14}/>{t("GARY STAFF")}</p><h1>{t("A clear connection.")}</h1><p>{t("Manage the QR code customers use to reach this page.")}</p></div>
       {!staff ? <section className="form-card staff-login"><span className="dialog-icon"><QrCode size={25}/></span><h2>{t(factorId?"Verify your account":"Staff sign in")}</h2><p className="section-description">{t(factorId?"Enter the code from your authenticator app.":"Use your existing Gary staff email and password.")}</p>{loading?<p className="staff-loading"><LoaderCircle className="spin" size={17}/>{t("Checking your session…")}</p>:factorId?<form onSubmit={verifyCode}><div className="field"><label htmlFor="staff-code">{t("Verification code")}</label><input id="staff-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))} minLength={6} maxLength={6} required/></div><button className="primary-button" type="submit" disabled={busy}>{t(busy?"Verifying…":"Verify account")}<ArrowRight size={16}/></button></form>:<form onSubmit={signIn}><div className="field"><label htmlFor="staff-email">{t("Staff email")}</label><input id="staff-email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@company.com" required/></div><div className="field"><label htmlFor="staff-password">{t("Password")}</label><input id="staff-password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></div><button className="primary-button" type="submit" disabled={busy}>{busy?<LoaderCircle className="spin" size={16}/>:null}{t(busy?"Signing in…":"Sign in")}<ArrowRight size={16}/></button><a className="staff-portal-link" href="https://garyhome.vn/admin" target="_blank" rel="noopener noreferrer">{t("Account help in the Gary staff portal")}<ArrowRight size={12}/></a></form>}{session&&!staff&&!loading&&<button className="staff-portal-link" type="button" onClick={signOut}>{t("Use a different account")}</button>}</section>:<div className="staff-workspace"><section className="form-card staff-current"><div className="staff-card-heading"><h2>{t("Current QR code")}</h2><button type="button" className="icon-button" aria-label={t("Reload current QR code")} onClick={reloadCurrent} disabled={loading||busy}><RefreshCw size={17} className={loading?"spin":""}/></button></div>{current&&<><img className="managed-qr" src={current.imageUrl} alt={t("Current customer QR code")}/><p className="qr-destination">{current.destination}</p><a className="qr-download" href={current.imageUrl} download={`gary-customer-connect-qr.${current.mode==="upload"?"png":"svg"}`}><ArrowDownToLine size={15}/>{t("Download QR code")}</a>{current.updatedAt&&<p className="staff-updated">{t("Last updated")}: {new Intl.DateTimeFormat(locale==="vi"?"vi-VN":"en-GB",{dateStyle:"medium",timeStyle:"short"}).format(new Date(current.updatedAt))}</p>}</>}<div className="staff-identity"><ShieldCheck size={14}/><span>{staff.email}</span><button type="button" onClick={signOut} disabled={busy} aria-label={t("Sign out")}><LogOut size={15}/></button></div></section><section className="form-card staff-editor"><h2>{t("Make the next connection.")}</h2><p className="section-description">{t("Generate a branded code for a new link, or upload your own QR image.")}</p><div className="staff-mode-options"><button type="button" aria-pressed={mode==="generate"} onClick={()=>{setMode("generate");setCandidate(null);}}><QrCode size={16}/>{t("Generate QR")}</button><button type="button" aria-pressed={mode==="upload"} onClick={()=>{setMode("upload");setCandidate(null);}}><Upload size={16}/>{t("Upload QR")}</button></div><div className="field"><label htmlFor="qr-destination">{t("QR destination")}</label><input id="qr-destination" type="url" value={destination} onChange={e=>{setDestination(e.target.value);setCandidate(null);}} maxLength={500}/><p className="field-hint">{t("Use the exact HTTPS link the QR code should open.")}</p></div>{mode==="upload"&&<div className="field staff-upload"><label htmlFor="qr-file"><ImagePlus size={17}/>{t("Choose a PNG QR image")}</label><input id="qr-file" type="file" accept="image/png" onChange={e=>{setFile(e.target.files?.[0]||null);setCandidate(null);}}/><p className="field-hint">{t("PNG only, up to 1 MB. Enter the destination already encoded in your uploaded image.")}</p></div>}<button className="staff-preview-button" type="button" onClick={preview} disabled={busy}>{t("Preview replacement")}<ArrowRight size={14}/></button>{candidate&&<div className="candidate-preview"><img src={candidate.imageUrl} alt={t("Replacement QR preview")}/><p>{candidate.destination}</p><span>{t("Scan this preview before saving.")}</span></div>}<p className="field-hint staff-print-note">{t("Replacing this image does not change QR codes already printed or downloaded.")}</p><div className="form-actions"><p>{t("The customer page will use the saved QR code.")}</p><button className="primary-button" type="button" onClick={save} disabled={!candidate||busy||loading}>{busy?<LoaderCircle className="spin" size={16}/>:<Check size={16}/>} {t(busy?"Saving…":"Save replacement")}</button></div></section></div>}
       {error&&<div className="submission-error staff-message" role="alert">{t(error)}</div>}{notice&&<div className="staff-notice" role="status"><Check size={17}/>{t(notice)}</div>}

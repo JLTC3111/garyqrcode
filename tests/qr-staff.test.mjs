@@ -10,7 +10,7 @@ const { database, db } = await createTestDatabase();
 after(() => database.close());
 globalThis.__qrTestDb = db;
 const files = new Map();
-let membership, userAllowed, factors, authReads, membershipReads, failStorage, failDownload;
+let membership, userAllowed, factors, authReads, membershipReads, failMembership, failStorage, failDownload, userAuthorization;
 const secretKey = "sb_secret_test_server_only";
 process.env.SUPABASE_URL = "https://gary-auth.example";
 process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test_only";
@@ -25,13 +25,22 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.pathname === "/auth/v1/user") {
     authReads++;
     assert.equal(headers.get("apikey"), "sb_publishable_test_only");
+    userAuthorization = headers.get("authorization");
     return Response.json(userAllowed ? { id: "00000000-0000-4000-8000-000000000001", email: "staff@example.com", email_confirmed_at: "2026-01-01T00:00:00Z", is_anonymous: false, factors, user_metadata: { role: "owner" } } : { message: "Invalid token", status: 401, code: "bad_jwt" }, { status: userAllowed ? 200 : 401 });
   }
+  // A Home owner still needs a separate Connect assignment.
   if (url.pathname === "/rest/v1/team_members") {
+    return Response.json([{ role: "owner", active: true }]);
+  }
+  if (url.pathname === "/rest/v1/customer_connect_qr_editors") {
     membershipReads++;
     assert.equal(headers.get("apikey"), "sb_publishable_test_only");
+    assert.match(userAuthorization, /^Bearer /);
+    assert.equal(headers.get("authorization"), userAuthorization);
+    assert.equal(url.searchParams.get("select"), "active");
     assert.equal(url.searchParams.get("user_id"), "eq.00000000-0000-4000-8000-000000000001");
     assert.equal(url.searchParams.get("active"), "eq.true");
+    if (failMembership) return Response.json({ message: "Table unavailable", code: "PGRST205" }, { status: 404 });
     return Response.json(membership ? [membership] : []);
   }
   if (url.pathname.startsWith("/storage/v1/object/")) {
@@ -54,7 +63,9 @@ globalThis.fetch = async (input, init = {}) => {
     if (method === "GET") {
       if (failDownload) return Response.json({ message: "Storage unavailable", statusCode: "503", error: "ServiceUnavailable" }, { status: 503 });
       const file = files.get(key);
-      return file ? new Response(file.bytes, { headers: { "Content-Type": file.mimeType } }) : Response.json({ message: "Object not found", statusCode: "404", error: "not_found" }, { status: 404 });
+      if (file) return new Response(file.bytes, { headers: { "Content-Type": file.mimeType } });
+      if (key.endsWith(".svg")) return Response.json({ message: "Object not found", statusCode: "404", error: "not_found" }, { status: 400 });
+      return Response.json({ message: "Object not found", code: "NoSuchKey" }, { status: 404 });
     }
   }
   throw new Error(`Unexpected network request in QR tests: ${method} ${url.pathname}`);
@@ -72,27 +83,26 @@ const generate = (overrides = {}) => ({ mode: "generate", destination: utils.DEF
 const rows = async () => (await database.query("SELECT * FROM customer_connect.site_qr_codes")).rows;
 beforeEach(async () => {
   await database.exec("DELETE FROM customer_connect.site_qr_codes");
-  files.clear(); membership = { role: "editor", active: true }; userAllowed = true; factors = []; authReads = 0; membershipReads = 0; failStorage = false; failDownload = false;
+  files.clear(); membership = { active: true }; userAllowed = true; factors = []; authReads = 0; membershipReads = 0; failMembership = false; failStorage = false; failDownload = false; userAuthorization = null;
   globalThis.__qrTestDb = db;
   process.env.SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test_only";
   process.env.SUPABASE_SECRET_KEY = secretKey;
   process.env.SUPABASE_SERVICE_ROLE_KEY = secretKey;
 });
 
-test("anonymous, expired, inactive, and non-staff accounts cannot replace QR codes", async () => {
+test("anonymous, expired, inactive, and Home-only accounts cannot replace QR codes", async () => {
   assert.equal((await staffRoute.POST(request(generate(), { Authorization: "" }))).status, 401);
   userAllowed = false;
   assert.equal((await staffRoute.POST(request(generate()))).status, 401);
   userAllowed = true; membership = null;
   assert.equal((await staffRoute.POST(request(generate()))).status, 403);
-  membership = { role: "editor", active: false };
-  assert.equal((await staffRoute.POST(request(generate()))).status, 403);
-  membership = { role: "customer", active: true };
+  assert.equal((await staffRoute.GET(request())).status, 403);
+  membership = { active: false };
   assert.equal((await staffRoute.POST(request(generate()))).status, 403);
   assert.equal((await rows()).length, 0);
   assert.equal(files.size, 0);
 });
-test("existing active staff can generate a QR and revoked staff lose access immediately", async () => {
+test("active Connect editors can generate a QR and revoked editors lose access on the next request", async () => {
   const result = await staffRoute.POST(request(generate()));
   assert.equal(result.status, 200);
   const saved = await result.json();
@@ -100,10 +110,17 @@ test("existing active staff can generate a QR and revoked staff lose access imme
   assert.equal(files.size, 1);
   assert.equal((await rows())[0].updated_by, "00000000-0000-4000-8000-000000000001");
   assert.equal(saved.qr.destination, utils.DEFAULT_QR_DESTINATION);
-  membership = { role: "editor", active: false };
+  membership = { active: false };
   assert.equal((await staffRoute.POST(request(generate({ expectedVersion: saved.qr.version, destination: "https://garyhome.vn" })))).status, 403);
   assert.equal((await rows())[0].version, saved.qr.version);
   assert.equal(authReads, 2); assert.equal(membershipReads, 2);
+});
+test("the staff route fails closed when Connect membership cannot be checked", async () => {
+  failMembership = true;
+  assert.equal((await staffRoute.GET(request())).status, 503);
+  assert.equal((await staffRoute.POST(request(generate()))).status, 503);
+  assert.equal(files.size, 0);
+  assert.equal((await rows()).length, 0);
 });
 test("MFA-enabled accounts must complete the second factor", async () => {
   factors = [{ id: "factor", factor_type: "totp", status: "verified" }];
@@ -170,6 +187,50 @@ test("public QR responses expose only public metadata and serve the latest priva
   assert.ok((await image.text()).includes("<svg"));
   assert.equal((await imageRoute.GET(new Request("https://gary.example/api/qr/image", { headers: { "If-None-Match": `"${body.version}"` } }))).status, 304);
 });
+test("historical QR links retain their original bytes, formats, and cache validators", async () => {
+  const first = await staffRoute.POST(request(generate()));
+  assert.equal(first.status, 200);
+  const { qr: originalSvg } = await first.json();
+  const originalPng = await readFile(new URL("../public/qr/customer-connect.png", import.meta.url));
+  const upload = new FormData();
+  upload.set("image", new File([originalPng], "code.png", { type: "image/png" }));
+  upload.set("destination", utils.DEFAULT_QR_DESTINATION);
+  upload.set("expectedVersion", originalSvg.version);
+  const second = await staffRoute.POST(request(upload));
+  assert.equal(second.status, 200);
+  const { qr: uploaded } = await second.json();
+  const third = await staffRoute.POST(request(generate({ expectedVersion: uploaded.version, destination: "https://garyhome.vn/" })));
+  assert.equal(third.status, 200);
+  const { qr: latest } = await third.json();
+
+  for (const [qr, mime, bytes] of [[originalSvg, "image/svg+xml", Buffer.from(utils.qrSvg(originalSvg.destination))], [uploaded, "image/png", originalPng]]) {
+    const url = "https://gary.example" + qr.imageUrl;
+    const result = await imageRoute.GET(new Request(url, { headers: { "If-None-Match": `"${latest.version}"` } }));
+    assert.equal(result.status, 200);
+    assert.equal(result.headers.get("content-type"), mime);
+    assert.equal(result.headers.get("etag"), `"${qr.version}"`);
+    assert.deepEqual(Buffer.from(await result.arrayBuffer()), bytes);
+    assert.equal((await imageRoute.GET(new Request(url, { headers: { "If-None-Match": `"${qr.version}"` } }))).status, 304);
+  }
+
+  const missing = new Request(`https://gary.example/api/qr/image?v=${crypto.randomUUID()}`);
+  assert.equal((await imageRoute.GET(missing)).status, 404);
+  failDownload = true;
+  assert.equal((await imageRoute.GET(missing)).status, 503);
+});
+test("a QR database outage serves the bundled public code without substituting a versioned staff image", async () => {
+  globalThis.__qrTestDb = null;
+  const metadata = await publicRoute.GET();
+  assert.equal(metadata.status, 200);
+  assert.equal(metadata.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await metadata.json(), utils.DEFAULT_PUBLIC_QR);
+
+  const image = await imageRoute.GET(new Request("https://gary.example/api/qr/image"));
+  assert.equal(image.status, 302);
+  assert.equal(image.headers.get("location"), utils.DEFAULT_QR_IMAGE);
+  assert.equal(image.headers.get("cache-control"), "no-store");
+  assert.equal((await imageRoute.GET(new Request("https://gary.example/api/qr/image?v=saved"))).status, 503);
+});
 test("missing or unavailable private objects never return a successful image response", async () => {
   assert.equal((await staffRoute.POST(request(generate()))).status, 200);
   failDownload = true;
@@ -185,7 +246,8 @@ test("the sign-in configuration endpoint never returns a secret API key", async 
   assert.equal(denied.status, 503); assert.ok(!(await denied.text()).includes("sb_secret"));
 });
 test("the actual rendered QR PNG decodes to the customer form and has valid error correction", async () => {
-  assert.equal(await decodeShippedQr(new URL("../public/qr/customer-connect.png", import.meta.url)), utils.DEFAULT_QR_DESTINATION);
+  assert.equal(await decodeShippedQr(new URL("../public/qr/customer-connect.png", import.meta.url)), "https://connect.garyhome.vn/customer");
+  assert.equal(await readFile(new URL("../public/qr/customer-connect.svg", import.meta.url), "utf8"), utils.qrSvg(utils.DEFAULT_QR_DESTINATION));
 });
 test("desktop and mobile favicons have the required dimensions and valid ICO entries", async () => {
   for (const [name, size] of [["favicon-16", 16], ["favicon-32", 32], ["favicon-48", 48], ["apple-touch-icon", 180], ["android-chrome-192", 192], ["android-chrome-512", 512]]) {

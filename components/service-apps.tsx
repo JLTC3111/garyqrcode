@@ -13,6 +13,7 @@ export function CustomerServiceAppsMenu({ language, className = "" }: Pick<GaryR
     if (!target.current) return;
     // Customer Connect is a separate site: all three services use external links.
     connection.current = connectGaryApps(target.current, initial.current, {
+      manifestUrl: "https://www.garyhome.vn/shared/gary-apps/v1/manifest.json",
       onReady: () => setReady(true),
       isBusy: () => !!host.current?.querySelector("details[open]") || !!host.current?.contains(document.activeElement),
     });

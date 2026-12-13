@@ -1,7 +1,12 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, StorageApiError } from "@supabase/supabase-js";
 
 export const QR_BUCKET = "customer-connect-qr";
+export const qrImageTypes = { svg: "image/svg+xml", png: "image/png" } as const;
+
+export function qrAssetKey(version: string, format: keyof typeof qrImageTypes) {
+  return `qr/${version}.${format}`;
+}
 
 /** Private bucket access is confined to server routes, after staff authorization for writes. */
 export function getQrStorage() {
@@ -20,6 +25,8 @@ export function getQrStorage() {
     },
     async get(key: string) {
       const { data, error } = await storage.download(key);
+      if (error instanceof StorageApiError && (error.code === "NoSuchKey" ||
+        (!error.code && String(error.statusCode) === "404" && error.message === "Object not found"))) return null;
       if (error) throw error;
       return data;
     },

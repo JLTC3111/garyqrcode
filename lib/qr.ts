@@ -1,10 +1,17 @@
 import QRCode from "../vendor/qr/encoder.mjs";
 
-export const DEFAULT_QR_DESTINATION = "https://gary-customer-connect.lsd99999999.chatgpt.site/customer";
+export const DEFAULT_QR_DESTINATION = "https://connect.garyhome.vn/customer";
 export const DEFAULT_QR_IMAGE = "/qr/customer-connect.svg";
 export const QR_ID = "customer-connect";
 export const MAX_QR_UPLOAD = 1024 * 1024;
 export type PublicQr = { destination: string; imageUrl: string; version: string; mode: string; updatedAt: string | null };
+export const DEFAULT_PUBLIC_QR: PublicQr = {
+  destination: DEFAULT_QR_DESTINATION,
+  imageUrl: DEFAULT_QR_IMAGE,
+  version: "default",
+  mode: "generate",
+  updatedAt: null,
+};
 
 export function normalizeQrDestination(value: unknown): string {
   if (typeof value !== "string" || !value.trim() || value.length > 500) throw new Error("Enter a valid website address of up to 500 characters.");

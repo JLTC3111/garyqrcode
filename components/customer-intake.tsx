@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDownToLine, ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, ChevronDown, Clock3, FileCheck2, House, LoaderCircle, Moon, QrCode, ShieldCheck, Star, Sun, UserRound, X } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, ArrowUpRight, BriefcaseBusiness, Check, ChevronDown, Clock3, FileCheck2, House, LoaderCircle, QrCode, ShieldCheck, Star, UserRound, X } from "lucide-react";
 import { buildQuickSubmission, defaultIntake, feedbackTopicLabels, ratingLabels, receiptText, validateIntake, type FieldErrors, type IntakeData } from "@/lib/intake";
-import { translate, type CopyValues, type Locale } from "@/lib/i18n";
-import { PREFERENCES_KEY, resolvePreferences, type Theme } from "@/lib/preferences";
+import { translate, type CopyValues } from "@/lib/i18n";
+import { usePreferences } from "@/hooks/use-preferences";
 import QrShareCard from "@/components/qr-share-card";
 import { CustomerServiceAppsMenu } from "./service-apps";
+import { ThemeToggle } from "./theme-toggle";
 
 type Copy = (text: string, values?: CopyValues) => string;
 const services = [
@@ -24,8 +25,7 @@ function QuickField({ id, label, error, required, t, children }: { id: string; l
 }
 
 export default function CustomerIntake({ previewQrSrc, previewOnly = false }: { previewQrSrc?: string; previewOnly?: boolean } = {}) {
-  const [locale, setLocale] = useState<Locale>("en");
-  const [theme, setTheme] = useState<Theme>("light");
+  const { locale, theme, updatePreferences } = usePreferences();
   const t: Copy = (text, values) => translate(locale, text, values);
   const [data, setData] = useState<IntakeData>({ ...defaultIntake, services: [], feedbackTopics: [] });
   const [message, setMessage] = useState("");
@@ -52,11 +52,6 @@ export default function CustomerIntake({ previewQrSrc, previewOnly = false }: { 
   const hasErrors = Object.values(errors).some(Boolean);
 
   useEffect(() => {
-    let saved: string | null = null;
-    try { saved = localStorage.getItem(PREFERENCES_KEY); } catch { /* Preferences are optional. */ }
-    const preferences = resolvePreferences(location.search, saved, navigator.language, matchMedia("(prefers-color-scheme: dark)").matches);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Hydrate browser-only preferences and link values after the server render.
-    setLocale(preferences.locale); setTheme(preferences.theme);
     const params = new URLSearchParams(location.search);
     const prefill: Partial<IntakeData> = {};
     for (const [query, field, length] of [["rep", "repName", 150], ["company", "repCompany", 150], ["repEmail", "repEmail", 254], ["repPhone", "repPhone", 40], ["repCode", "repCode", 80]] as const) {
@@ -64,25 +59,19 @@ export default function CustomerIntake({ previewQrSrc, previewOnly = false }: { 
     }
     const selected = params.getAll("service").flatMap((value) => value.split(",")).filter((value): value is IntakeData["services"][number] => ["home", "job", "paperwork"].includes(value));
     if (selected.length) prefill.services = [...new Set(selected)];
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Apply browser-only link values after the server render.
     setData((current) => ({ ...current, ...prefill }));
     setHydrated(true);
   }, []);
   useEffect(() => {
     if (!hydrated) return;
-    document.documentElement.lang = locale;
-    document.documentElement.dataset.theme = theme;
     document.title = translate(locale, "Gary · Quick feedback");
-  }, [locale, theme, hydrated]);
+  }, [locale, hydrated]);
   useEffect(() => {
     if (privacyOpen) { dialogTrigger.current = document.activeElement as HTMLElement; dialogRef.current?.showModal(); }
     else if (dialogRef.current?.open) { dialogRef.current.close(); dialogTrigger.current?.focus(); }
   }, [privacyOpen]);
 
-  function preferences(nextLocale: Locale, nextTheme: Theme) {
-    setLocale(nextLocale); setTheme(nextTheme);
-    try { localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ locale: nextLocale, theme: nextTheme })); } catch { /* The form works without storage. */ }
-    try { const url = new URL(location.href); url.searchParams.set("lang", nextLocale); url.searchParams.set("theme", nextTheme); history.replaceState(history.state, "", url); } catch { /* Some offline browsers restrict history updates. */ }
-  }
   function update<K extends keyof IntakeData>(key: K, value: IntakeData[K]) {
     setData((current) => ({ ...current, [key]: value }));
     setErrors((current) => ({ ...current, [key]: undefined }));
@@ -149,7 +138,14 @@ export default function CustomerIntake({ previewQrSrc, previewOnly = false }: { 
     <header className="site-header quick-header">
       {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- A full navigation intentionally starts a fresh form. */}
       <a className="brand" href="/" aria-label={t("Gary Customer Connect home")}><span className="brand-mark"><span/><span/><span/><span/></span><span className="brand-name">gary<span className="brand-period">.</span></span><span className="brand-divider"/><span className="brand-caption">{t("Feedback & support")}</span></a>
-      <div className="header-controls"><CustomerServiceAppsMenu language={locale} className="gary-apps-menu--customer"/><div className="language-switch" role="group" aria-label={t("Language")}><button type="button" lang="en" aria-label="Switch to English" aria-pressed={locale === "en"} onClick={() => preferences("en", theme)}>EN</button><button type="button" lang="vi" aria-label="Chuyển sang Tiếng Việt" aria-pressed={locale === "vi"} onClick={() => preferences("vi", theme)}>VI</button></div><button type="button" className="theme-toggle" aria-label={t(theme === "dark" ? "Switch to light mode" : "Switch to dark mode")} onClick={() => preferences(locale, theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button></div>
+      <div className="header-controls">
+        <CustomerServiceAppsMenu language={locale} className="gary-apps-menu--customer"/>
+        <div className="language-switch" role="group" aria-label={t("Language")}>
+          <button type="button" lang="en" aria-label="Switch to English" aria-pressed={locale === "en"} onClick={() => updatePreferences("en", theme)}>EN</button>
+          <button type="button" lang="vi" aria-label="Chuyển sang Tiếng Việt" aria-pressed={locale === "vi"} onClick={() => updatePreferences("vi", theme)}>VI</button>
+        </div>
+        <ThemeToggle locale={locale} theme={theme} onChange={(next) => updatePreferences(locale, next)}/>
+      </div>
     </header>
     <main className="quick-main">
       <div className="quick-intro"><h1>{t(data.intent === "help" ? "How can we help?" : data.intent === "both" ? "Feedback & support" : "How did we do?")}</h1><span className="quick-time"><Clock3 size={14}/>{t("1–2 minutes")}</span></div>

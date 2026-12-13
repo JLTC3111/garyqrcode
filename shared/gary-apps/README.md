@@ -1,6 +1,6 @@
 # Shared Gary apps menu
 
-Customer Connect loads the same centrally released menu as Home, Jobs and Visa from `https://garyhome.vn/shared/gary-apps/v1/manifest.json`. The canonical catalogue, component and base styles are maintained in Gary Home's `shared/gary-apps/`. A shared update requires publishing Home, after this Customer Connect integration has been deployed once. For the initial rollout, publish Home's current component (including the mobile tap fix) before publishing Customer Connect.
+Customer Connect loads the centrally released menu from `https://www.garyhome.vn/shared/gary-apps/v1/manifest.json`. This URL serves the CORS-enabled manifest and assets directly. The canonical catalogue, component and base styles are maintained in Gary Home's `shared/gary-apps/`. Publishing Home updates the shared release.
 
 `components/service-apps.tsx` exports `CustomerServiceAppsMenu`, used by `CustomerIntake`. It follows the form's current English/Vietnamese language. Customer Connect is separate from Home, Jobs and Visa, so `currentApp` is deliberately omitted: every service link uses its full external address and opens a new tab with `noopener noreferrer`.
 

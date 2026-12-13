@@ -1,10 +1,16 @@
 import type { Locale } from "./i18n";
 
-export type Theme = "light" | "dark";
+const themes = ["light", "dark", "system"] as const;
+const systemThemeQuery = "(prefers-color-scheme: dark)";
+export type Theme = (typeof themes)[number];
 export type Preferences = { locale: Locale; theme: Theme };
 export const PREFERENCES_KEY = "gary-customer-preferences-v1";
 
-export function resolvePreferences(search: string, saved: string | null, browserLanguage: string, systemDark: boolean): Preferences {
+function isTheme(value: unknown): value is Theme {
+  return themes.some((theme) => theme === value);
+}
+
+export function resolvePreferences(search: string, saved: string | null, browserLanguage: string): Preferences {
   let stored: Partial<Preferences> = {};
   try { const value: unknown = JSON.parse(saved || "null"); if (value && typeof value === "object") stored = value as Partial<Preferences>; } catch { /* Ignore unavailable or malformed preferences. */ }
   const query = new URLSearchParams(search);
@@ -12,9 +18,23 @@ export function resolvePreferences(search: string, saved: string | null, browser
   const theme = query.get("theme");
   return {
     locale: language === "vi" || language === "en" ? language : stored.locale === "vi" || stored.locale === "en" ? stored.locale : browserLanguage.toLowerCase().startsWith("vi") ? "vi" : "en",
-    theme: theme === "dark" || theme === "light" ? theme : stored.theme === "dark" || stored.theme === "light" ? stored.theme : systemDark ? "dark" : "light",
+    theme: isTheme(theme) ? theme : isTheme(stored.theme) ? stored.theme : "system",
   };
 }
 
-// Apply the saved theme before rendering to avoid a bright flash in dark mode.
-export const themeBootstrap = `(() => { try { const p = new URLSearchParams(location.search); let s = {}; try { s = JSON.parse(localStorage.getItem(${JSON.stringify(PREFERENCES_KEY)}) || '{}') || {}; } catch {} const q = p.get('theme'); const t = q === 'dark' || q === 'light' ? q : s.theme === 'dark' || s.theme === 'light' ? s.theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; document.documentElement.dataset.theme = t; } catch {} })();`;
+export function applyThemePreference(theme: Theme) {
+  const root = document.documentElement;
+  if (theme !== "system") {
+    root.dataset.theme = theme;
+    return;
+  }
+
+  const system = matchMedia(systemThemeQuery);
+  const update = () => { root.dataset.theme = system.matches ? "dark" : "light"; };
+  update();
+  system.addEventListener("change", update);
+  return () => system.removeEventListener("change", update);
+}
+
+// Resolve the selected appearance before the first paint.
+export const themeBootstrap = `(() => { try { const modes = ${JSON.stringify(themes)}; const q = new URLSearchParams(location.search).get('theme'); let s; try { s = JSON.parse(localStorage.getItem(${JSON.stringify(PREFERENCES_KEY)}) || 'null')?.theme; } catch {} const t = modes.includes(q) ? q : modes.includes(s) ? s : 'system'; document.documentElement.dataset.theme = t === 'system' ? (matchMedia(${JSON.stringify(systemThemeQuery)}).matches ? 'dark' : 'light') : t; } catch {} })();`;

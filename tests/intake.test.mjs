@@ -16,7 +16,7 @@ await build({ entryPoints: ["lib/intake.ts"], outfile: ".sites-runtime/qa/intake
 const { POST } = await import("../.sites-runtime/qa/route.mjs");
 await build({ entryPoints: ["lib/i18n.ts", "lib/preferences.ts"], outdir: ".sites-runtime/qa", bundle: true, platform: "node", format: "esm", outExtension: { ".js": ".mjs" }, target: "es2022" });
 const { translate, vietnamese } = await import("../.sites-runtime/qa/i18n.mjs");
-const { resolvePreferences, themeBootstrap } = await import("../.sites-runtime/qa/preferences.mjs");
+const { applyThemePreference, resolvePreferences, themeBootstrap } = await import("../.sites-runtime/qa/preferences.mjs");
 const { defaultIntake, buildQuickSubmission, draftSchema, validateIntake, receiptText, serviceLabels, intentLabels, ratingLabels, feedbackTopicLabels } = await import("../.sites-runtime/qa/intake.mjs");
 const payload = (overrides = {}) => ({ ...defaultIntake, intent: "both", services: ["home", "job", "paperwork"], repName: "Jamie Example", repCompany: "Example Agency", repEmail: "jamie@example.com", overallRating: 5, communicationRating: 4, helpfulnessRating: 5, feedback: "Clear explanations and thoughtful support.", firstName: "Taylor", lastName: "Example", email: "taylor@example.com", location: "Example City", homeGoal: "Rent a home", homeBudget: "USD 1,200/month", jobRole: "Customer service", jobType: "Full-time", paperworkType: "Employment documents", timeline: "Within a month", details: "I need help finding a home and a job and understanding the forms.", consent: true, ...overrides });
 const send = (data, key = randomUUID(), headers = {}) => POST(new Request("https://gary.example/api/submissions", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key, Origin: "https://gary.example", ...headers }, body: JSON.stringify(data) }));
@@ -177,25 +177,49 @@ test("Vietnamese summaries translate service choices without rewriting customer 
 });
 
 test("language and theme preferences respect shared links, saved choices, and system defaults", () => {
-  assert.deepEqual(resolvePreferences("", null, "vi-VN", true), { locale: "vi", theme: "dark" });
-  assert.deepEqual(resolvePreferences("", '{"locale":"vi","theme":"dark"}', "en-US", false), { locale: "vi", theme: "dark" });
-  assert.deepEqual(resolvePreferences("?lang=en&theme=light", '{"locale":"vi","theme":"dark"}', "vi-VN", true), { locale: "en", theme: "light" });
-  assert.deepEqual(resolvePreferences("?lang=other&theme=unknown", '{"locale":"bad","theme":"bad"}', "en-US", false), { locale: "en", theme: "light" });
-  assert.deepEqual(resolvePreferences("", "broken JSON", "vi-VN", false), { locale: "vi", theme: "light" });
+  assert.deepEqual(resolvePreferences("", null, "vi-VN"), { locale: "vi", theme: "system" });
+  assert.deepEqual(resolvePreferences("", '{"locale":"vi","theme":"dark"}', "en-US"), { locale: "vi", theme: "dark" });
+  assert.deepEqual(resolvePreferences("?lang=en&theme=light", '{"locale":"vi","theme":"dark"}', "vi-VN"), { locale: "en", theme: "light" });
+  assert.deepEqual(resolvePreferences("?theme=system", '{"theme":"dark"}', "en-US"), { locale: "en", theme: "system" });
+  assert.deepEqual(resolvePreferences("?lang=other&theme=unknown", '{"locale":"bad","theme":"bad"}', "en-US"), { locale: "en", theme: "system" });
+  assert.deepEqual(resolvePreferences("", "broken JSON", "vi-VN"), { locale: "vi", theme: "system" });
 });
 
 test("the first-paint theme matches the selected preference", () => {
-  for (const [search, saved, systemDark, expected] of [["", '{"theme":"dark"}', false, "dark"], ["?theme=light", '{"theme":"dark"}', true, "light"], ["?theme=unknown", "invalid", true, "dark"]]) {
+  for (const [search, saved, systemDark, expected] of [["", '{"theme":"dark"}', false, "dark"], ["?theme=light", '{"theme":"dark"}', true, "light"], ["?theme=system", '{"theme":"dark"}', false, "light"], ["?theme=unknown", "invalid", true, "dark"]]) {
     const document = { documentElement: { dataset: {} } };
     runInNewContext(themeBootstrap, { document, location: { search }, localStorage: { getItem: () => saved }, matchMedia: () => ({ matches: systemDark }), URLSearchParams });
     assert.equal(document.documentElement.dataset.theme, expected);
   }
 });
 
+test("System follows device changes and manual modes stop following them", (t) => {
+  const system = new EventTarget();
+  system.matches = false;
+  globalThis.document = { documentElement: { dataset: {} } };
+  globalThis.matchMedia = (query) => {
+    assert.equal(query, "(prefers-color-scheme: dark)");
+    return system;
+  };
+  t.after(() => { delete globalThis.document; delete globalThis.matchMedia; });
+  const { dataset } = document.documentElement;
+
+  const stop = applyThemePreference("system");
+  assert.equal(dataset.theme, "light");
+  system.matches = true;
+  system.dispatchEvent(new Event("change"));
+  assert.equal(dataset.theme, "dark");
+
+  stop();
+  applyThemePreference("light");
+  system.dispatchEvent(new Event("change"));
+  assert.equal(dataset.theme, "light");
+});
+
 test("Vietnamese copy covers all literal UI text, service choices, and validation errors", async () => {
   const missing = new Set();
   const check = (value) => { if (/[A-Za-z]/.test(value) && !Object.hasOwn(vietnamese, value)) missing.add(value); };
-  const body = (await Promise.all(["customer-intake", "qr-share-card", "staff-qr-manager"].map(name => readFile(new URL(`../components/${name}.tsx`, import.meta.url), "utf8")))).join("\n");
+  const body = (await Promise.all(["customer-intake", "qr-share-card", "staff-qr-manager", "theme-toggle"].map(name => readFile(new URL(`../components/${name}.tsx`, import.meta.url), "utf8")))).join("\n");
   const file = ts.createSourceFile("form.tsx", body, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   function textBranches(node) {
     if (ts.isStringLiteral(node)) check(node.text);
@@ -206,7 +230,7 @@ test("Vietnamese copy covers all literal UI text, service choices, and validatio
     if (ts.isCallExpression(node) && node.expression.getText(file) === "t" && node.arguments[0]) textBranches(node.arguments[0]);
     if (ts.isJsxText(node)) { const value = node.text.replace(/\s+/g, " ").trim(); if (value && !["gary", "Gary", "EN", "VI"].includes(value)) check(value); }
     if (ts.isJsxAttribute(node) && node.name.getText(file) === "label" && node.initializer && ts.isStringLiteral(node.initializer)) check(node.initializer.text);
-    if (ts.isPropertyAssignment(node) && ["title", "subtitle", "description", "tag"].includes(node.name.getText(file)) && ts.isStringLiteral(node.initializer)) check(node.initializer.text);
+    if (ts.isPropertyAssignment(node) && ["title", "subtitle", "description", "tag", "label"].includes(node.name.getText(file)) && ts.isStringLiteral(node.initializer)) check(node.initializer.text);
     ts.forEachChild(node, visit);
   }
   visit(file);

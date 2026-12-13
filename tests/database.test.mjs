@@ -37,6 +37,36 @@ test("both private tables also enable RLS without permissive public policies", a
   assert.deepEqual((await database.query("SELECT * FROM pg_policies WHERE schemaname = 'customer_connect'")).rows, []);
 });
 
+test("Connect QR grants start empty and are read-only for their active owner", async () => {
+  const [owner, otherEditor, inactiveEditor] = Array.from({ length: 3 }, () => crypto.randomUUID());
+  assert.deepEqual((await database.query("SELECT * FROM public.customer_connect_qr_editors")).rows, []);
+  await database.query("INSERT INTO auth.users (id) VALUES ($1), ($2), ($3)", [owner, otherEditor, inactiveEditor]);
+  await database.query("INSERT INTO public.customer_connect_qr_editors (user_id, active) VALUES ($1, true), ($2, true), ($3, false)", [owner, otherEditor, inactiveEditor]);
+
+  await database.exec("SET ROLE authenticated");
+  try {
+    await database.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [owner]);
+    assert.deepEqual((await database.query("SELECT user_id, active FROM public.customer_connect_qr_editors")).rows, [{ user_id: owner, active: true }]);
+    await assert.rejects(database.query("UPDATE public.customer_connect_qr_editors SET active = false"), /permission denied/);
+    await assert.rejects(database.query("INSERT INTO public.customer_connect_qr_editors (user_id) VALUES ($1)", [owner]), /permission denied/);
+    await assert.rejects(database.query("DELETE FROM public.customer_connect_qr_editors"), /permission denied/);
+    await database.query("SELECT set_config('request.jwt.claim.sub', $1, false)", [inactiveEditor]);
+    assert.deepEqual((await database.query("SELECT user_id FROM public.customer_connect_qr_editors")).rows, []);
+  } finally {
+    await database.exec("RESET ROLE; RESET request.jwt.claim.sub");
+  }
+
+  for (const role of ["anon", "service_role"]) {
+    await database.exec(`SET ROLE ${role}`);
+    try {
+      await assert.rejects(database.query("SELECT user_id FROM public.customer_connect_qr_editors"), /permission denied/);
+      await assert.rejects(database.query("UPDATE public.customer_connect_qr_editors SET active = true"), /permission denied/);
+    } finally {
+      await database.exec("RESET ROLE");
+    }
+  }
+});
+
 test("migration provisions a private QR bucket with the application upload limits", async () => {
   const { rows: [bucket] } = await database.query("SELECT * FROM storage.buckets WHERE id = 'customer-connect-qr'");
   assert.equal(bucket.public, false);

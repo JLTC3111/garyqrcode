@@ -37,7 +37,7 @@ npm run build
 npm start
 ```
 
-The UI can build without credentials. Database operations and staff sign-in return an unavailable response until their runtime configuration is present. Data lives in Supabase; the application never relies on local files for persistent storage.
+Local and preview builds can run without credentials. To verify the required variable names in your local environment file, run `node --env-file=.env.local scripts/check-config.mjs`. The public QR falls back to the bundled image while Supabase is unavailable. Submissions and staff sign-in require working Supabase configuration.
 
 ## Verification
 
@@ -78,8 +78,8 @@ A shared link can include `rep`, `company`, `repEmail`, `repPhone`, and `repCode
    | `SUPABASE_PUBLISHABLE_KEY` | Its publishable key or legacy `anon` key, used for staff authentication and membership checks. |
    | `SUPABASE_SECRET_KEY` | Its server-only secret key, used exclusively for private QR Storage. Legacy `SUPABASE_SERVICE_ROLE_KEY` is also supported. |
 
-3. With the target database's `DATABASE_URL` in a trusted local environment, run `npm run db:migrate` once before accepting submissions. It reads `.env.local`, applies `supabase/migrations/*.sql` in a transaction, and tracks filenames/checksums in `customer_connect.schema_migrations`. Repeated runs skip completed migrations; add a new migration instead of editing an applied file. Use this command consistently for this app's migrations, rather than mixing it with Supabase CLI migration tracking on the shared project.
-4. Deploy through Vercel and check `/`, `/customer`, `/staff`, and a real submission and staff QR save. After changing environment variables, redeploy to apply them. Use a separate database for previews if preview submissions should not reach production.
+3. Have an authorized database operator run `npm run db:migrate` against the configured Supabase project and add the approved Connect QR editors before releasing staff access. The command reads `.env.local`, applies `supabase/migrations/*.sql` in a transaction, and tracks filenames and checksums in `customer_connect.schema_migrations`. Repeated runs skip completed migrations.
+4. Deploy through Vercel and check `/`, `/customer`, `/staff`, and an authorized submission and staff QR save. Vercel's production build checks the required variable names before building. Use `npm run check:config` to check the same names in an exported release environment. After changing environment variables, redeploy to apply them.
 
 The migration creates a private `customer_connect` schema and the private `customer-connect-qr` bucket. RLS and revoked public grants keep submissions and editor records out of the browser Data API. A restrictive Storage policy prevents existing broad policies from granting browser access to this bucket. Existing Gary Auth users and team membership policies are untouched. Never prefix the database URL or server secret with `NEXT_PUBLIC_`, or put a server secret in the publishable-key field.
 
@@ -87,21 +87,23 @@ No Cloudflare account, Worker bindings, Wrangler, or Vite output is required. Th
 
 Setup references: [Vercel build configuration](https://vercel.com/docs/builds/configure-a-build), [Supabase pooled Drizzle connections](https://supabase.com/docs/guides/database/drizzle), and [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys).
 
-## English, Vietnamese, and dark appearance
+## Language and appearance
 
-The EN / VI switch translates the complete form, validation messages, help, information-use notice, and downloaded summaries. The sun/moon button switches appearance. Preferences persist, and switching preserves entered answers. Shared URLs may set `?lang=vi&theme=dark`; saved preferences and browser settings provide the fallback.
+The EN / VI switch translates the complete form, validation messages, help, information-use notice, and downloaded summaries. The theme button cycles through System, Light, and Dark. System follows the device setting as it changes. Shared URLs such as `?lang=vi&theme=system` take precedence over saved preferences. Switching preserves entered answers.
 
 The Gary network links open `https://garyhome.vn`, `https://visa.garyhome.vn`, and `https://jobs.garyhome.vn` in separate tabs.
 
 ## Staff QR management
 
-`/staff` uses the existing Gary Home Supabase accounts. It verifies the current user with Supabase Auth and then reads the user's active `team_members` membership through the existing RLS policy before every protected operation. Active owner, admin, manager, and editor accounts can manage the QR. Customer accounts, inactive accounts, expired sessions, and user-editable metadata do not grant access. MFA-enabled accounts must complete verification.
+`/staff` uses the shared Supabase Auth accounts. QR access requires an active assignment in `public.customer_connect_qr_editors` for the authenticated user's UUID. The same authenticated client checks the assignment through RLS on each request. MFA-enabled accounts must complete verification.
+
+An authorized database operator sets up approved assignments by adding each user's Auth UUID with `active` set to `true`. Setting `active` to `false` revokes QR access on the next protected request. The migration starts with an empty editor table. Signed-in users can read their own active assignment and database operators manage assignments.
 
 Staff can generate a branded QR for an HTTPS destination or upload a PNG QR image up to 1 MB. Images are stored in the private Supabase `customer-connect-qr` bucket; the current pointer and last editor are stored in `customer_connect.site_qr_codes`. Public endpoints expose the current QR image and destination, not staff details. Version checks prevent simultaneous edits from silently overwriting each other. Previous image objects are retained; failed competing saves clean up their unused uploads.
 
-The QR card on the customer page loads the latest saved code. Updating the image affects subsequent page loads and downloads; it does not alter QR codes already printed or downloaded.
+The QR card loads the latest available code and offers the bundled QR for `https://connect.garyhome.vn/customer` when the database or image is unavailable. A versioned download serves the corresponding stored QR and file format. Requests for a missing historical version return 404.
 
-Configure the runtime variables and migration described above. Staff authorization continues to use the user's token and the public key; the server secret is used only for Storage after authorization. Real staff sign-in and hosted QR replacement require configured credentials and deployment to verify.
+The server uses the publishable key and the user's token for staff authorization. The Storage secret stays on the server for QR image reads and authorized staff writes.
 
 ## QR and icon files
 
