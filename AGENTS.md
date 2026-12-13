@@ -1,6 +1,7 @@
+# Date: Dec 13, 2026
 # Gary Group — Codex Operating Rules
 
-These instructions apply to all work under `gary_group/`, including Gary Home, Gary Visa, Teaching Jobs, shared components, and `access_management_portal/`. Apply more specific project instructions only when they do not conflict with the safety and cost rules below.
+These instructions apply to all work under `gary_group/`, including Gary Home, Gary Visa, Teaching Jobs, shared components, and `access_management_portal/`. Apply more specific project instructions only when they do not conflict with the safety and cost rules below. 
 
 ## 1. Absolute rule: NO screenshots
 
