@@ -165,6 +165,21 @@ test("downloadable summaries include the request, rep contact details, and all r
   for (const value of ["GARY-TEST", "Jamie Example", "taylor@example.com", "USD 1,200/month", "Customer service", "Employment documents", "Communication: 4/5", "Helpfulness: 5/5"]) assert.ok(receipt.includes(value), value);
 });
 
+test("receipts omit the preferred contact for anonymous feedback and keep it for follow-up and help", () => {
+  const feedback = payload({ intent: "feedback", followUp: false });
+  const anonymous = buildQuickSubmission(feedback, "Thank you", "unused@example.com");
+  const followUp = buildQuickSubmission({ ...feedback, followUp: true }, "Thank you", "taylor@example.com");
+  const help = buildQuickSubmission({ ...feedback, intent: "help" }, "Please call", "+84 912 345 678");
+
+  for (const locale of ["en", "vi"]) {
+    const label = translate(locale, "Preferred contact") + ": ";
+    const receipt = data => receiptText(data, "GARY-CONTACT", locale);
+    assert.ok(!receipt(anonymous).includes(label));
+    assert.ok(receipt(followUp).includes(label + translate(locale, "Email")));
+    assert.ok(receipt(help).includes(label + translate(locale, "Phone call")));
+  }
+});
+
 test("Vietnamese summaries translate service choices without rewriting customer answers", () => {
   const data = payload({ firstName: "Minh", lastName: "Nguyễn", repName: "Trần An", repCompany: "Good", details: "Tôi cần tìm một căn hộ gần trường.", feedback: "Tư vấn rõ ràng và tận tâm.", homeBudget: "15 triệu VND/tháng", jobRole: "Contract" });
   const receipt = receiptText(data, "GARY-VI-TEST", "vi");

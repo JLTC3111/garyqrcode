@@ -14,16 +14,22 @@ Customers can share feedback, request assistance, or do both on one compact page
 
 This is a native Next.js application for Vercel with Supabase Postgres, private Supabase Storage, and the existing Gary Supabase staff accounts. Submissions are stored in `customer_connect.customer_submissions`. The page does not automatically email or text representatives. There is no public endpoint for reading customer submissions.
 
+Gary Home uses `GET /api/ratings/home` to include existing and future Housing ratings in its public summary. The endpoint returns only `count` and `totalStars` across feedback and combined submissions with a 1–5 rating. Each submission counts once even when multiple services are selected. The endpoint accepts no filters and excludes help-only requests.
+
 ## Run locally
 
-Use Node 24.x. Install dependencies and create an untracked local environment file:
+Use Node 24.x and run `npm ci` from the repository root.
 
-```sh
-npm ci
-cp .env.example .env.local
+For database submissions and staff sign-in, create `.env.local` in the repository root if it does not already exist. Git ignores this file. Add any missing entries and fill in the values for your development project using the [configuration table](#deploy-on-vercel).
+
+```dotenv
+DATABASE_URL=
+SUPABASE_URL=
+SUPABASE_PUBLISHABLE_KEY=
+SUPABASE_SECRET_KEY=
 ```
 
-Fill in the four values described below. Use a separate Supabase project for development if production submissions should remain separate. Apply migrations explicitly to the selected database, then start Next.js:
+Use a separate Supabase project to keep development submissions separate from production. Apply migrations explicitly to the selected database, then start Next.js:
 
 ```sh
 npm run db:migrate

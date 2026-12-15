@@ -373,6 +373,7 @@ export const vietnamese: Record<string, string> = {
   "Send feedback": "Gửi đánh giá",
   "Send request": "Gửi yêu cầu",
   "Send feedback & request": "Gửi đánh giá & yêu cầu",
+  "Your stars count toward Gary Home’s public average. Your comments and contact details stay private.": "Điểm sao của bạn được tính vào điểm trung bình công khai của Gary Home. Nhận xét và thông tin liên hệ của bạn vẫn được giữ riêng tư.",
   "Shared privately with the Gary team.": "Chỉ chia sẻ nội bộ với đội ngũ Gary.",
   "Share QR code": "Chia sẻ mã QR",
   "Default QR code": "Mã QR mặc định",
@@ -385,6 +386,7 @@ export const vietnamese: Record<string, string> = {
   "Your details have been saved. Keep this reference if you need to follow up.": "Thông tin đã được lưu. Hãy giữ mã tham chiếu này nếu cần trao đổi thêm.",
   "Send another submission": "Gửi nội dung khác",
   "We store your service choice, representative details, rating, and any comments you send so the Gary team can review them.": "Chúng tôi lưu dịch vụ bạn chọn, thông tin nhân viên, đánh giá và bình luận để đội ngũ Gary xem xét.",
+  "If you select Housing, your star rating counts toward Gary Home’s public rating count and average. Your comments and contact details stay private.": "Nếu bạn chọn Nhà ở, điểm sao của bạn sẽ được tính vào số lượt đánh giá và điểm trung bình công khai trên Gary Home. Nội dung nhận xét và thông tin liên hệ của bạn vẫn được giữ riêng tư.",
   "Your name and contact details are optional for feedback. Add a contact only if you want a reply or are requesting help.": "Tên và thông tin liên hệ là tùy chọn khi đánh giá. Chỉ thêm liên hệ nếu bạn muốn được phản hồi hoặc cần hỗ trợ.",
 };
 
