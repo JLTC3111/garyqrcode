@@ -208,7 +208,9 @@
 .quick-page .gary-app-menu-item strong { font-size: 13px; }
 .quick-page .gary-app-menu-item > span:nth-child(2) > span { font-size: 12px; }
 .quick-page .gary-app-menu-item > svg, .quick-page .gary-apps-menu-travel { color: var(--quick-link); }
+.quick-page .gary-app-menu-item > .gary-app-mark { background: transparent; }
 .quick-page .gary-apps-menu-travel, .quick-page .gary-apps-menu-panel .gary-apps-menu-all { font-size: 12px; }
+:root[data-theme="dark"] .quick-page .gary-apps-menu-travel > a { color: #ffffff; }
 .quick-page .gary-apps-menu-panel .gary-apps-menu-all { background: var(--quick-selected-bg); color: var(--quick-selected-ink); }
 .quick-page .gary-app-home { --gary-app-accent: var(--quick-link); --gary-app-tint: var(--quick-selected-bg); }
 .quick-page .gary-app-jobs { --gary-app-accent: #235a83; --gary-app-tint: #e8f1fa; }
