@@ -10,9 +10,13 @@ test("migration keeps customer information and staff QR records inaccessible to 
     const { rows: [privileges] } = await database.query(`
       SELECT has_schema_privilege($1, 'customer_connect', 'USAGE') AS schema_access,
         has_table_privilege($1, 'customer_connect.customer_submissions', 'SELECT,INSERT,UPDATE,DELETE') AS submissions_access,
-        has_table_privilege($1, 'customer_connect.site_qr_codes', 'SELECT,INSERT,UPDATE,DELETE') AS qr_access
+        has_table_privilege($1, 'customer_connect.site_qr_codes', 'SELECT,INSERT,UPDATE,DELETE') AS qr_access,
+        has_table_privilege($1, 'customer_connect.submission_counts', 'SELECT,INSERT,UPDATE,DELETE') AS counts_access,
+        has_table_privilege($1, 'customer_connect.submission_key', 'SELECT,INSERT,UPDATE,DELETE') AS key_access,
+        has_function_privilege($1, 'customer_connect.allow_submission(text)', 'EXECUTE') AS limit_access,
+        has_function_privilege($1, 'customer_connect.count_submission(bytea)', 'EXECUTE') AS count_access
     `, [role]);
-    assert.deepEqual(privileges, { schema_access: false, submissions_access: false, qr_access: false });
+    assert.deepEqual(privileges, { schema_access: false, submissions_access: false, qr_access: false, counts_access: false, key_access: false, limit_access: false, count_access: false });
     await database.exec(`SET ROLE ${role}`);
     try {
       await assert.rejects(database.query("SELECT * FROM customer_connect.customer_submissions"), /permission denied/);
@@ -23,7 +27,7 @@ test("migration keeps customer information and staff QR records inaccessible to 
   }
 });
 
-test("both private tables also enable RLS without permissive public policies", async () => {
+test("every private table also enables RLS without permissive public policies", async () => {
   const { rows } = await database.query(`
     SELECT c.relname, c.relrowsecurity
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -33,6 +37,8 @@ test("both private tables also enable RLS without permissive public policies", a
   assert.deepEqual(rows, [
     { relname: "customer_submissions", relrowsecurity: true },
     { relname: "site_qr_codes", relrowsecurity: true },
+    { relname: "submission_counts", relrowsecurity: true },
+    { relname: "submission_key", relrowsecurity: true },
   ]);
   assert.deepEqual((await database.query("SELECT * FROM pg_policies WHERE schemaname = 'customer_connect'")).rows, []);
 });

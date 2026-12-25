@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { logFailure } from "./log-failure";
 
 export class StaffError extends Error {
   constructor(message: string, readonly status = 400, readonly code?: string) { super(message); }
@@ -35,5 +36,6 @@ export async function requireQrEditor(request: Request) {
   return { userId: data.user.id, email: data.user.email || "", role: "editor" };
 }
 export function staffErrorResponse(error: unknown) {
+  if (!(error instanceof StaffError)) logFailure("A staff QR request", error);
   return Response.json({ error: error instanceof StaffError ? error.message : "The QR code could not be saved. Please try again.", ...(error instanceof StaffError && error.code ? { code: error.code } : {}) }, { status: error instanceof StaffError ? error.status : 503, headers: { "Cache-Control": "no-store" } });
 }

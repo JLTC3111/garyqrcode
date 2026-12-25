@@ -227,6 +227,7 @@ export const vietnamese: Record<string, string> = {
   "We couldn’t accept this submission.": "Chưa thể tiếp nhận nội dung này. Vui lòng thử lại.",
   "This request has already been sent. Start a new request to make changes.": "Yêu cầu này đã được gửi. Hãy tạo yêu cầu mới nếu cần thay đổi thông tin.",
   "We couldn’t confirm your submission. Retry the original to get your reference.": "Chưa thể xác nhận nội dung đã gửi. Vui lòng gửi lại nội dung ban đầu để nhận mã tham chiếu.",
+  "We’re receiving a lot of messages right now. Please try again in an hour.": "Hiện chúng tôi đang nhận được nhiều tin nhắn. Vui lòng thử lại sau một giờ.",
   "The original may already be saved. Sending an edited form could create a second submission.": "Nội dung ban đầu có thể đã được lưu. Gửi biểu mẫu đã chỉnh sửa có thể tạo thêm một bản ghi.",
   "Edit as a new submission": "Chỉnh sửa để gửi thành bản mới",
   "Retry original submission": "Gửi lại nội dung ban đầu",

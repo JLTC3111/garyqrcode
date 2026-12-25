@@ -1,6 +1,7 @@
 import { and, between, count, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { customerSubmissions as submissions } from "@/db/schema";
+import { logFailure } from "@/lib/log-failure";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,7 +20,8 @@ export async function GET() {
     return Response.json({ count: totals.count, totalStars: totals.totalStars }, {
       headers: { "Cache-Control": "public, max-age=0, s-maxage=15" },
     });
-  } catch {
+  } catch (error) {
+    logFailure("Reading ratings", error);
     return Response.json({ error: "Ratings unavailable" }, {
       status: 503, headers: { "Cache-Control": "no-store" },
     });

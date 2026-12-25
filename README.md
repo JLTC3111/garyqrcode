@@ -12,15 +12,17 @@ Customers can share feedback, request assistance, or do both on one compact page
 - One Send button with a short information-use notice. Assistance requests also require a short description of the help needed.
 - Database-backed submissions, retry protection, reference numbers, and downloadable summaries.
 
-This is a native Next.js application for Vercel with Supabase Postgres, private Supabase Storage, and the existing Gary Supabase staff accounts. Submissions are stored in `customer_connect.customer_submissions`. The page does not automatically email or text representatives. There is no public endpoint for reading customer submissions.
+This is a native Next.js application, hosted on Netlify, with Supabase Postgres, private Supabase Storage, and the existing Gary Supabase staff accounts. Submissions are stored in `customer_connect.customer_submissions`. The page does not automatically email or text representatives. There is no public endpoint for reading customer submissions.
 
 Gary Home uses `GET /api/ratings/home` to include existing and future Housing ratings in its public summary. The endpoint returns only `count` and `totalStars` across feedback and combined submissions with a 1–5 rating. Each submission counts once even when multiple services are selected. The endpoint accepts no filters and excludes help-only requests.
+
+To protect that public score, one connection can send 10 new messages an hour and everyone together can send 60. Retries of a saved message are not counted. The database keeps only a keyed fingerprint of an address, and removes it with the first new message after its hour ends. The limits are in `customer_connect.allow_submission`. Until that update is applied, or if the limit fails, messages are still accepted.
 
 ## Run locally
 
 Use Node 24.x and run `npm ci` from the repository root.
 
-For database submissions and staff sign-in, create `.env.local` in the repository root if it does not already exist. Git ignores this file. Add any missing entries and fill in the values for your development project using the [configuration table](#deploy-on-vercel).
+For database submissions and staff sign-in, create `.env.local` in the repository root if it does not already exist. Git ignores this file. Add any missing entries and fill in the values for your development project using the [configuration table](#deploy-on-netlify).
 
 ```dotenv
 DATABASE_URL=
@@ -72,10 +74,10 @@ A shared link can include `rep`, `company`, `repEmail`, `repPhone`, and `repCode
 /customer?rep=Jamie%20Example&company=Example%20Agency&repCode=REP-001&service=home
 ```
 
-## Deploy on Vercel
+## Deploy on Netlify
 
-1. Import this Git repository into Vercel with the repository root as Root Directory. `vercel.json` selects Next.js, `npm ci`, `npm run build`, and `.next`; `package.json` selects Node 24.x. Remove any old Vite/Cloudflare build settings in the project.
-2. Configure these Vercel environment variables for each environment that needs working APIs:
+1. The Netlify project is `connectgary`. A push to `main` starts a deploy. `vercel.json` is kept from the earlier hosting and Netlify ignores it.
+2. Set these environment variables in **Project configuration > Environment variables**:
 
    | Variable | Value |
    | --- | --- |
@@ -85,19 +87,24 @@ A shared link can include `rep`, `company`, `repEmail`, `repPhone`, and `repCode
    | `SUPABASE_SECRET_KEY` | Its server-only secret key, used exclusively for private QR Storage. Legacy `SUPABASE_SERVICE_ROLE_KEY` is also supported. |
 
 3. Have an authorized database operator run `npm run db:migrate` against the configured Supabase project and add the approved Connect QR editors before releasing staff access. The command reads `.env.local`, applies `supabase/migrations/*.sql` in a transaction, and tracks filenames and checksums in `customer_connect.schema_migrations`. Repeated runs skip completed migrations.
-4. Deploy through Vercel and check `/`, `/customer`, `/staff`, and an authorized submission and staff QR save. Vercel's production build checks the required variable names before building. Use `npm run check:config` to check the same names in an exported release environment. After changing environment variables, redeploy to apply them.
+4. Deploy, then check `/`, `/customer`, `/staff`, and an authorized submission and staff QR save. `/api/ratings/home` and `/api/staff/config` answer 200 when the settings work. A live build stops if a required variable is missing, so the previous version stays online. Use `npm run check:config` to check the same names in an exported release environment.
+5. After changing a variable, choose **Deploys > Trigger deploy**. A running version keeps the settings it was deployed with.
+
+Failures are recorded in Netlify's function log as `Customer Connect: … failed (code)`, without customer details.
+
+The User Agent Blocker extension needs the `@netlify/blobs` package. Without it, a build with the extension switched on fails.
 
 The migration creates a private `customer_connect` schema and the private `customer-connect-qr` bucket. RLS and revoked public grants keep submissions and editor records out of the browser Data API. A restrictive Storage policy prevents existing broad policies from granting browser access to this bucket. Existing Gary Auth users and team membership policies are untouched. Never prefix the database URL or server secret with `NEXT_PUBLIC_`, or put a server secret in the publishable-key field.
 
 No Cloudflare account, Worker bindings, Wrangler, or Vite output is required. The former D1 SQL files in `drizzle/` are retained only as historical references; they are not applied to Postgres. Existing D1 rows and R2 objects are **not copied automatically**: export/import any required data before cutover, converting Unix-second dates to Postgres timestamps, parsing JSON fields, and preserving QR asset keys in the new bucket. A fresh database shows the bundled default QR until staff save a replacement.
 
-Setup references: [Vercel build configuration](https://vercel.com/docs/builds/configure-a-build), [Supabase pooled Drizzle connections](https://supabase.com/docs/guides/database/drizzle), and [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys).
+Setup references: [Netlify environment variables](https://docs.netlify.com/build/environment-variables/overview/), [Supabase pooled Drizzle connections](https://supabase.com/docs/guides/database/drizzle), and [Supabase API keys](https://supabase.com/docs/guides/getting-started/api-keys).
 
 ## Language and appearance
 
 The EN / VI switch translates the complete form, validation messages, help, information-use notice, and downloaded summaries. The theme button cycles through System, Light, and Dark. System follows the device setting as it changes. Shared URLs such as `?lang=vi&theme=system` take precedence over saved preferences. Switching preserves entered answers.
 
-The Gary network links open `https://garyhome.vn`, `https://visa.garyhome.vn`, and `https://jobs.garyhome.vn` in separate tabs.
+The Gary network links open `https://garyhome.vn`, `https://visa.garyhome.vn`, and `https://garyagency.com` in separate tabs.
 
 ## Staff QR management
 

@@ -25,7 +25,8 @@ export function load(file, dependencies = {}, globals = {}) {
 export const qr = load("lib/qr.ts");
 const i18n = load("lib/i18n.ts");
 const intake = load("lib/intake.ts", { "./i18n": i18n });
-export const common = { "@/lib/i18n": i18n, "@/lib/qr": qr, "@/lib/intake": intake };
+const failures = load("lib/log-failure.ts");
+export const common = { "@/lib/i18n": i18n, "@/lib/qr": qr, "@/lib/intake": intake, "@/lib/log-failure": failures, "./log-failure": failures };
 export const png = readFileSync(new URL("../../public/qr/customer-connect.png", import.meta.url));
 
 // As in gary-apps.test.mjs, substitute scheduling and DOM boundaries only.

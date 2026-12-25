@@ -1,13 +1,28 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import { getDb } from "@/db";
 import { customerSubmissions } from "@/db/schema";
 import { cleanSubmission, intakeSchema } from "@/lib/intake";
+import { logFailure } from "@/lib/log-failure";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const responseHeaders = { "Cache-Control": "no-store" };
 const reply = (body: unknown, status: number) => Response.json(body, { status, headers: responseHeaders });
+
+// Ratings count toward Gary Home's public score, so one sender must not flood the form.
+async function withinLimit(db: ReturnType<typeof getDb>, request: Request) {
+  try {
+    // Netlify sets this header itself. A sender can invent the more common x-forwarded-for.
+    const address = request.headers.get("x-nf-client-connection-ip");
+    const [result] = await db.select({ allowed: sql<boolean>`customer_connect.allow_submission(${address})` }).from(sql`(select 1) as request`);
+    return result?.allowed !== false;
+  } catch (error) {
+    // A fault in the limit must not turn customers away.
+    logFailure("Counting messages", error);
+    return true;
+  }
+}
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
@@ -38,6 +53,7 @@ export async function POST(request: Request) {
     };
     const existing = await existingResponse();
     if (existing) return existing;
+    if (!(await withinLimit(db, request))) return reply({ error: "We’re receiving a lot of messages right now. Please try again in an hour." }, 429);
     const reference = `GARY-${key.replaceAll("-", "").slice(0, 12).toUpperCase()}`;
     try {
       const inserted = await db.insert(customerSubmissions).values({
@@ -47,10 +63,10 @@ export async function POST(request: Request) {
         overallRating: data.intent === "help" ? null : data.overallRating, payload: data,
       }).onConflictDoNothing({ target: customerSubmissions.id }).returning({ reference: customerSubmissions.reference });
       if (inserted.length) return reply({ reference }, 201);
-    } catch { /* Check whether the write committed before its reply was lost. */ }
+    } catch (error) { logFailure("Saving a message", error); /* Check whether the write committed before its reply was lost. */ }
     // A concurrent send or a lost write acknowledgement can both leave a saved row.
     const saved = await existingResponse();
     if (saved) return saved;
-  } catch { /* A failed lookup cannot rule out a previous commit for this key. */ }
+  } catch (error) { logFailure("Looking up a message", error); /* A failed lookup cannot rule out a previous commit for this key. */ }
   return reply({ error: "We couldn’t confirm your submission. Retry the original to get your reference.", outcome: "unknown" }, 503);
 }

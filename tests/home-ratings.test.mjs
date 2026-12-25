@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { component, load } from "./helpers/qr-fixtures.mjs";
+import { common, component, load } from "./helpers/qr-fixtures.mjs";
 
 const route = getDb => load("app/api/ratings/home/route.ts", {
-  "@/db": { getDb }, "@/db/schema": load("db/schema.ts"),
+  ...common, "@/db": { getDb }, "@/db/schema": load("db/schema.ts"),
 });
 
 test("Home ratings include each rated Housing submission once, never requests or private details", async t => {

@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { getQrStorage, qrAssetKey, qrImageTypes } from "@/lib/qr-storage";
 import { currentQrRecord } from "@/lib/qr-store";
 import { DEFAULT_QR_IMAGE } from "@/lib/qr";
@@ -33,7 +34,8 @@ export async function GET(request: Request) {
   let current;
   try {
     current = await currentQrRecord();
-  } catch {
+  } catch (error) {
+    logFailure("Reading the QR code", error);
     return version === null ? defaultImage() : unavailable();
   }
 
@@ -59,7 +61,8 @@ export async function GET(request: Request) {
       return new Response(file, { headers });
     }
     return notFound();
-  } catch {
+  } catch (error) {
+    logFailure("Reading the QR image", error);
     return unavailable();
   }
 }

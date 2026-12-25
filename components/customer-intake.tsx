@@ -18,8 +18,9 @@ const services = [
 const network = [
   { name: "Gary Home", domain: "garyhome.vn", href: "https://garyhome.vn" },
   { name: "Gary Visa", domain: "visa.garyhome.vn", href: "https://visa.garyhome.vn" },
-  { name: "Gary Agency", domain: "agency.garyhome.vn", href: "https://agency.garyhome.vn" },
+  { name: "Gary Agency", domain: "garyagency.com", href: "https://garyagency.com" },
 ];
+const scrollBehavior = (): ScrollBehavior => matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
 function QuickField({ id, label, error, required, t, children }: { id: string; label: string; error?: string; required?: boolean; t: Copy; children: ReactNode }) {
   return <div className="quick-field"><label htmlFor={id}>{t(label)}{required ? <span className="quick-required" aria-hidden="true"> *</span> : <span className="quick-optional">{t("Optional")}</span>}</label>{children}{error && <p className="quick-error" id={`${id}-error`}>{t(error)}</p>}</div>;
 }
@@ -89,7 +90,7 @@ export default function CustomerIntake({ previewQrSrc, previewOnly = false }: { 
     const id = key === "email" || key === "phone" ? "contact" : key === "details" || key === "feedback" ? "message" : key;
     window.setTimeout(() => {
       const control = document.getElementById(id) || document.querySelector<HTMLInputElement>(`input[name="${key}"]`);
-      control?.focus({ preventScroll: true }); control?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
+      control?.focus({ preventScroll: true }); control?.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
     }, 20);
   }
   async function send(event: FormEvent) {
@@ -124,7 +125,7 @@ export default function CustomerIntake({ previewQrSrc, previewOnly = false }: { 
         }
         setErrors(serverErrors);
       }
-      if (!response.ok && [400, 403, 409, 413, 415].includes(response.status) && typeof result.error === "string") {
+      if (!response.ok && [400, 403, 409, 413, 415, 429].includes(response.status) && typeof result.error === "string") {
         setSubmissionError(result.error);
         if (response.status === 409) setPending(null);
         return;
@@ -135,14 +136,14 @@ export default function CustomerIntake({ previewQrSrc, previewOnly = false }: { 
       setPending(null);
       sentData.current = attempt.payload; setReference(result.reference);
       try { localStorage.removeItem("gary-customer-draft-v1"); } catch { /* Old drafts are optional. */ }
-      window.setTimeout(() => { headingRef.current?.focus({ preventScroll: true }); headingRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }, 20);
+      window.setTimeout(() => { headingRef.current?.focus({ preventScroll: true }); headingRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "center" }); }, 20);
     } catch {
       setPending(attempt);
       setSubmissionError(attempt ? "We couldn’t confirm your submission. Retry the original to get your reference." : "Please refresh the page and try again.");
     } finally {
       sending.current = false;
       setSubmitting(false);
-      window.setTimeout(() => { statusRef.current?.focus({ preventScroll: true }); statusRef.current?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" }); }, 20);
+      window.setTimeout(() => { statusRef.current?.focus({ preventScroll: true }); statusRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: "center" }); }, 20);
     }
   }
   function download() {
@@ -197,7 +198,8 @@ export default function CustomerIntake({ previewQrSrc, previewOnly = false }: { 
       </>}
       <details className="quick-share"><summary><QrCode size={15}/>{t("Share QR code")}<ChevronDown size={13}/></summary><QrShareCard locale={locale} previewSrc={previewQrSrc}/></details>
     </main>
-    <footer className="quick-footer"><nav aria-label={t("Explore Gary")}>{network.map(({name,domain,href}) => <a key={href} href={href} target="_blank" rel="noopener noreferrer" aria-label={`${name} — ${domain} (${t("opens in a new tab")})`}>{name}<ArrowUpRight size={12}/></a>)}</nav><div><span>© {new Date().getFullYear()} Gary</span><button type="button" onClick={() => setPrivacyOpen(true)}>{t("Your information")}</button><a href="/staff">{t("Staff access")}</a></div></footer>
+    {/* This page is built once and reused, so the browser adds the year. A year written at build time would be wrong after New Year. */}
+    <footer className="quick-footer"><nav aria-label={t("Explore Gary")}>{network.map(({name,domain,href}) => <a key={href} href={href} target="_blank" rel="noopener noreferrer" aria-label={`${name} — ${domain} (${t("opens in a new tab")})`}>{name}<ArrowUpRight size={12}/></a>)}</nav><div><span>© {hydrated ? new Date().getFullYear() : null} Gary</span><button type="button" onClick={() => setPrivacyOpen(true)}>{t("Your information")}</button><a href="/staff">{t("Staff access")}</a></div></footer>
     <dialog ref={dialogRef} className="info-dialog" aria-labelledby="privacy-title" onCancel={() => setPrivacyOpen(false)} onClick={(event) => { if (event.target === event.currentTarget) setPrivacyOpen(false); }}><div className="dialog-inner"><button className="dialog-close icon-button" type="button" onClick={() => setPrivacyOpen(false)} aria-label={t("Close dialog")}><X size={20}/></button><h2 id="privacy-title">{t("About your information")}</h2><div className="dialog-copy"><p>{t("We store your service choice, representative details, rating, and any comments you send so the Gary team can review them.")}</p><p>{t("If you select Housing, your star rating counts toward Gary Home’s public rating count and average. Your comments and contact details stay private.")}</p><p>{t("Your name and contact details are optional for feedback. Add a contact only if you want a reply or are requesting help.")}</p><p>{t("Please avoid entering identity document numbers, passwords, banking details, or other sensitive information. No documents or attachments are needed here.")}</p></div><button className="primary-button" type="button" onClick={() => setPrivacyOpen(false)}>{t("Got it")}<Check size={16}/></button></div></dialog>
   </div>;
 }

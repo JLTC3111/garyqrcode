@@ -12,7 +12,7 @@ export function qrAssetKey(version: string, format: keyof typeof qrImageTypes) {
 export function getQrStorage() {
   const url = process.env.SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key) throw new Error("Supabase QR storage is not configured.");
+  if (!url || !key) throw Object.assign(new Error("Supabase QR storage is not configured."), { code: "QR_STORAGE_SETTINGS_MISSING" });
   const storage = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(10000) }) },

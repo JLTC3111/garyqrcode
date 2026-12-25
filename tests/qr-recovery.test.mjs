@@ -25,7 +25,7 @@ function publisher() {
     ...common, "@/db": { getDb: () => db }, "@/db/schema": { siteQrCodes: {} },
     "@/lib/qr-upload": load("lib/qr-upload.ts", { "server-only": {}, "./qr": qr }),
     "@/lib/qr-storage": { ...load("lib/qr-storage.ts", { "server-only": {}, "@supabase/supabase-js": {} }), getQrStorage: () => storage },
-    "@/lib/staff-auth": { ...load("lib/staff-auth.ts", { "@supabase/supabase-js": {} }), requireQrEditor: async () => ({ userId: "editor" }) },
+    "@/lib/staff-auth": { ...load("lib/staff-auth.ts", { ...common, "@supabase/supabase-js": {} }), requireQrEditor: async () => ({ userId: "editor" }) },
   };
   deps["@/lib/qr-store"] = load("lib/qr-store.ts", { ...deps, "./qr": qr });
   const { POST } = load("app/api/staff/qr/route.ts", deps);
@@ -278,6 +278,19 @@ test("a rejection permits edits, an uncertain result needs explicit release befo
   await form.send();
   assert.notEqual(attempts[2].headers["Idempotency-Key"], attempts[3].headers["Idempotency-Key"]);
   assert.equal(JSON.parse(attempts[3].body).feedback, "New feedback");
+});
+
+test("a message over the limit is refused clearly and leaves the answers editable", async () => {
+  const limited = "We’re receiving a lot of messages right now. Please try again in an hour.";
+  let sent = 0;
+  const form = await feedback(async () => ++sent === 1 ? Response.json({ error: limited }, { status: 429 }) : Response.json({ reference: "GARY-LATER" }));
+  await form.send();
+  assert.ok(form.get(p => p.role === "alert").children.includes(limited));
+  assert.equal(form.button("Edit as a new submission"), undefined);
+  form.locked(false);
+  assert.equal(form.id("message").value, "Original feedback");
+  await form.send();
+  assert.equal(form.get((_, type) => type === "code").children, "GARY-LATER");
 });
 
 test("sharing waits for metadata and image load, names the destination and labels the fallback", async () => {

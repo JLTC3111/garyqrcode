@@ -21,7 +21,7 @@ const { defaultIntake, buildQuickSubmission, draftSchema, validateIntake, receip
 const payload = (overrides = {}) => ({ ...defaultIntake, intent: "both", services: ["home", "job", "paperwork"], repName: "Jamie Example", repCompany: "Example Agency", repEmail: "jamie@example.com", overallRating: 5, communicationRating: 4, helpfulnessRating: 5, feedback: "Clear explanations and thoughtful support.", firstName: "Taylor", lastName: "Example", email: "taylor@example.com", location: "Example City", homeGoal: "Rent a home", homeBudget: "USD 1,200/month", jobRole: "Customer service", jobType: "Full-time", paperworkType: "Employment documents", timeline: "Within a month", details: "I need help finding a home and a job and understanding the forms.", consent: true, ...overrides });
 const send = (data, key = randomUUID(), headers = {}) => POST(new Request("https://gary.example/api/submissions", { method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key": key, Origin: "https://gary.example", ...headers }, body: JSON.stringify(data) }));
 const rows = async () => (await database.query("SELECT * FROM customer_connect.customer_submissions")).rows;
-beforeEach(async () => { await database.exec("DELETE FROM customer_connect.customer_submissions"); globalThis.__intakeTestDb = db; });
+beforeEach(async () => { await database.exec("DELETE FROM customer_connect.customer_submissions; DELETE FROM customer_connect.submission_counts"); globalThis.__intakeTestDb = db; });
 
 test("a combined housing, job, and paperwork request persists rep details and feedback", async () => {
   const response = await send(payload());
@@ -267,6 +267,6 @@ test("Vietnamese copy covers all literal UI text, service choices, and validatio
 
 test("all three requested Gary links open independently of the form", async () => {
   const source = await readFile(new URL("../components/customer-intake.tsx", import.meta.url), "utf8");
-  for (const domain of ["garyhome.vn", "visa.garyhome.vn", "agency.garyhome.vn"]) assert.ok(source.includes(`href: "https://${domain}"`), domain);
+  for (const domain of ["garyhome.vn", "visa.garyhome.vn", "garyagency.com"]) assert.ok(source.includes(`href: "https://${domain}"`), domain);
   assert.match(source, /href=\{href\} target="_blank" rel="noopener noreferrer"/);
 });

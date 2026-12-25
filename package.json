@@ -8,7 +8,7 @@
   "scripts": {
     "install:ci": "npm ci",
     "dev": "next dev",
-    "prebuild": "node scripts/check-config.mjs --vercel-production",
+    "prebuild": "node scripts/check-config.mjs --live-releases-only",
     "build": "next build",
     "start": "next start",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",

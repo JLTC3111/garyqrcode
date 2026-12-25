@@ -1,3 +1,4 @@
+import { logFailure } from "@/lib/log-failure";
 import { getQrStorage, qrAssetKey, qrImageTypes } from "@/lib/qr-storage";
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -55,7 +56,8 @@ export async function POST(request: Request) {
       saved = existing
         ? await db.update(siteQrCodes).set(record).where(and(eq(siteQrCodes.id, QR_ID), eq(siteQrCodes.version, expectedVersion))).returning()
         : await db.insert(siteQrCodes).values(record).onConflictDoNothing({ target: siteQrCodes.id }).returning();
-    } catch {
+    } catch (error) {
+      logFailure("Saving the QR code", error);
       // A lost reply may follow a commit. A later edit may already have made this image historical.
       const current = await currentQrRecord().catch(() => null);
       if (current?.version === version && current.assetKey === newKey) return json({ qr: publicQr(current) });
