@@ -1,12 +1,13 @@
-import type { GaryAppId, GaryLanguage } from "./catalogue";
-
 export type GaryRuntimeProps = {
   kind?: "menu" | "directory";
-  language: GaryLanguage;
-  currentApp?: GaryAppId;
+  language: "en" | "vi";
+  currentApp?: "home" | "jobs" | "visa";
   className?: string;
   onFollow?: () => void;
   onOpen?: () => void;
+  onOpenChange?: (open: boolean) => void;
+  hover?: boolean;
+  suspended?: boolean;
 };
 
 export function connectGaryApps(target: HTMLElement, props: GaryRuntimeProps, options?: {

@@ -198,32 +198,41 @@
   :root .quick-page .language-switch button[aria-pressed="true"]:hover { background: var(--quick-action-hover); color: var(--quick-on-action); }
 }
 
-/* Gary Home's shared app menu follows this page's palette. */
-.quick-page .gary-apps-menu { --gary-app-ink: var(--ink); --gary-app-muted: var(--quick-muted); --gary-app-line: var(--line); font-family: var(--font-sans); }
-.quick-page .gary-apps-menu > summary { min-height: 37px; padding: 7px 10px; border-color: var(--quick-control-border); border-radius: 9px; background: var(--card); color: var(--ink); font-size: 12px; }
-.quick-page .gary-apps-menu > summary:hover, .quick-page .gary-apps-menu[open] > summary { background: var(--quick-hover); color: var(--quick-hover-ink); border-color: var(--quick-hover-border); }
-.quick-page .gary-apps-menu-panel { z-index: 60; background: var(--card); color: var(--ink); border-color: var(--quick-control-border); box-shadow: 0 18px 55px #08131d30; }
-.quick-page .gary-apps-menu-heading, .quick-page .gary-apps-menu-travel { border-color: var(--line); }
-.quick-page .gary-apps-menu-heading > p, .quick-page .gary-app-menu-host { color: var(--quick-muted); font-size: 11px; }
-.quick-page .gary-app-menu-item strong { font-size: 13px; }
-.quick-page .gary-app-menu-item > span:nth-child(2) > span { font-size: 12px; }
-.quick-page .gary-app-menu-item > svg, .quick-page .gary-apps-menu-travel { color: var(--quick-link); }
-.quick-page .gary-app-menu-item > .gary-app-mark { background: transparent; }
-.quick-page .gary-apps-menu-travel, .quick-page .gary-apps-menu-panel .gary-apps-menu-all { font-size: 12px; }
-:root[data-theme="dark"] .quick-page .gary-apps-menu-travel > a { color: #ffffff; }
-.quick-page .gary-apps-menu-panel .gary-apps-menu-all { background: var(--quick-selected-bg); color: var(--quick-selected-ink); }
-.quick-page .gary-app-home { --gary-app-accent: var(--quick-link); --gary-app-tint: var(--quick-selected-bg); }
-.quick-page .gary-app-jobs { --gary-app-accent: #235a83; --gary-app-tint: #e8f1fa; }
-.quick-page .gary-app-visa { --gary-app-accent: #864510; --gary-app-tint: #fbeddc; }
-:root[data-theme="dark"] .quick-page .gary-app-jobs { --gary-app-accent: #aacff5; --gary-app-tint: #253e56; }
-:root[data-theme="dark"] .quick-page .gary-app-visa { --gary-app-accent: #f4c286; --gary-app-tint: #4a3625; }
-.quick-page .gary-apps-menu summary:focus-visible, .quick-page .gary-apps-menu a:focus-visible { outline-color: var(--quick-focus); }
+/* The menu comes from Gary Home with its own layout and text. This page gives it only colours,
+   the button's size and a place on small screens. The link stands in until the menu has loaded. */
+.quick-page .gary-apps-menu {
+  --gary-app-ink: var(--ink);
+  --gary-app-muted: var(--quick-muted);
+  --gary-app-line: var(--line);
+  --gary-app-surface: var(--card);
+  --gary-app-raised: var(--quick-selected-bg);
+  --gary-app-hover: var(--quick-hover);
+  --gary-app-control: var(--card);
+  --gary-app-control-border: var(--quick-control-border);
+  --gary-app-action: var(--quick-link);
+  --gary-app-focus: var(--quick-focus);
+  --gary-app-shadow: 0 18px 55px #08131d30;
+  font-family: var(--font-sans);
+}
+.quick-page .gary-app-home { --gary-app-accent: var(--quick-link); }
+.quick-page .gary-app-jobs { --gary-app-accent: #235a83; }
+.quick-page .gary-app-visa { --gary-app-accent: #864510; }
+:root[data-theme="dark"] .quick-page .gary-app-jobs { --gary-app-accent: #aacff5; }
+:root[data-theme="dark"] .quick-page .gary-app-visa { --gary-app-accent: #f4c286; }
+.quick-page .gary-apps-menu-panel { z-index: 60; }
+.quick-page .gary-apps-link, .quick-page .gary-apps-menu > summary {
+  display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px; padding: 7px 10px;
+  border: 1px solid var(--quick-control-border); border-radius: 9px; background: var(--card); color: var(--ink);
+  font-size: 12px; font-weight: 600; line-height: 1.6; white-space: nowrap;
+}
+.quick-page .gary-apps-link > svg { flex: none; }
+.quick-page .gary-apps-link:hover, .quick-page .gary-apps-menu > summary:hover, .quick-page .gary-apps-menu[open] > summary { background: var(--quick-hover); color: var(--quick-hover-ink); border-color: var(--quick-hover-border); }
 
 @media (max-width: 620px) {
   .quick-page .quick-header { height: 68px; padding: 0 20px; }
   .quick-header .header-controls { gap: 8px; }
-  .quick-page .gary-apps-menu > summary { width: 37px; padding: 7px; }
-  .quick-page .gary-apps-menu > summary > span, .quick-page .gary-apps-menu > summary > .gary-apps-chevron { display: none; }
+  .quick-page .gary-apps-link, .quick-page .gary-apps-menu > summary { width: 37px; padding: 7px; }
+  .quick-page .gary-apps-link > :not(:first-child), .quick-page .gary-apps-menu > summary > :not(:first-child) { display: none; }
   .quick-page .gary-apps-menu-panel { position: fixed; top: 78px; left: 16px; right: 16px; width: auto; max-height: calc(100dvh - 94px); }
   .quick-main { width: calc(100% - 30px); margin: 22px auto 18px; }
   .quick-intro { gap: 10px; margin: 0 3px 18px; align-items: center; }

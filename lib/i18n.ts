@@ -12,6 +12,7 @@ export const vietnamese: Record<string, string> = {
   "Dark theme. Switch to light mode.": "Giao diện tối. Chuyển sang giao diện sáng.",
   "Explore Gary": "Khám phá Gary",
   "opens in a new tab": "mở trong thẻ mới",
+  "Other Services": "Dịch vụ khác",
   "PEOPLE FIRST. POSSIBILITIES NEXT.": "ĐỒNG HÀNH CÙNG BẠN. MỞ LỐI TƯƠNG LAI.",
   "Your next chapter.": "Hành trình mới của bạn.",
   "Let’s start here.": "Bắt đầu từ đây.",

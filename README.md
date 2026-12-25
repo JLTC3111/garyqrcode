@@ -133,4 +133,4 @@ The offline preview command also creates `outputs/staff-preview.html` to inspect
 
 ## Shared services menu
 
-Customer Connect uses the centrally released Gary apps menu from Home, with a local fallback for unavailable shared assets. Language and theme follow the form, all service links open their external sites, and mobile taps remain active through touch blur. See [`shared/gary-apps/README.md`](shared/gary-apps/README.md) for update and fallback behavior.
+Customer Connect shows the Gary apps menu that Gary Home publishes, so a change there appears here without a new release. This project keeps no copy of the menu. While the menu loads, or if Gary Home can't be reached, the header shows one link to Gary Home's services page. Language and colours follow the form. See [`shared/gary-apps/README.md`](shared/gary-apps/README.md).

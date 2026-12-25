@@ -1,13 +1,12 @@
 # Shared Gary apps menu
 
-Customer Connect loads the centrally released menu from `https://www.garyhome.vn/shared/gary-apps/v1/manifest.json`. This URL serves the CORS-enabled manifest and assets directly. The canonical catalogue, component and base styles are maintained in Gary Home's `shared/gary-apps/`. Publishing Home updates the shared release.
+Customer Connect loads this menu from Gary Home at `https://www.garyhome.vn/shared/gary-apps/v1/manifest.json`. The sites, text, component and styles are kept only in Gary Home's `shared/gary-apps/`. Publishing Gary Home updates the menu here too.
 
-`components/service-apps.tsx` exports `CustomerServiceAppsMenu`, used by `CustomerIntake`. It follows the form's current English/Vietnamese language. Customer Connect is separate from Home, Jobs and Visa, so `currentApp` is deliberately omitted: every service link uses its full external address and opens a new tab with `noopener noreferrer`.
+- **What is here:** `client.js` and `client.d.ts`, the loader, copied from Gary Home. It loads the current release, checks for a newer one every 5 minutes and when someone returns to the tab, and never replaces the menu while it is open or selected. Copy it again if Gary Home changes it.
+- **Where it is used:** `components/service-apps.tsx` exports `CustomerServiceAppsMenu`, which follows the form's language. It leaves out `currentApp` because this is a separate site, so every link opens its own site in a new tab.
+- **If it can't load:** the header keeps one link to Gary Home's services page, and the loader tries again. If a later update fails, the menu that already works stays.
+- **Colours:** `app/quick-feedback.css` sets the menu's colours for light and dark, the button's size and the place of the panel on small screens. If Gary Home adds a `--gary-app-` colour, set it there too.
 
-`client.js` and `client.d.ts` are the stable v1 protocol adapter copied from Home. They load matching, release-scoped JS/CSS, share requests across mounts, check for updates every 60 seconds and when returning to the tab, and defer replacement while the menu is open or focused. Routine component edits are made in Home; protocol adapter changes must be synced deliberately.
+Gary Home must let other sites read these files. On Netlify that is the `/shared/gary-apps/v1/*` rule in Gary Home's `netlify.toml`. Use the `www` address, because `garyhome.vn` redirects and a browser blocks that redirect here.
 
-The existing local catalogue, React component and base stylesheet remain an offline fallback snapshot. The fallback stays useful in server-rendered HTML and during a failed first load. A failed later refresh retains the last working shared release. Both shared and fallback menus keep links available after touch blur with no focus destination; known outside focus, Escape, outside taps and following a link still close the menu.
-
-`app/layout.tsx` loads the fallback base stylesheet before `app/quick-feedback.css`. Customer Connect's more specific selectors preserve its light/dark palette, readable menu typography and fixed mobile panel when the shared release's stylesheet loads later. The compact mobile trigger retains its accessible label. Language/theme changes update the menu without remounting the form or discarding entered answers.
-
-The runtime shares no account state, form answers or credentials. Loading a release needs no new dependency, database migration or environment variable. The protocol adapter's manifest fetch omits credentials. The offline preview also includes the local fallback and can load the central release when the network is available.
+The loader sends no account details, form answers or cookies. It needs no database update or environment variable.
