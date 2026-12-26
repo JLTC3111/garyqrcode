@@ -6,6 +6,9 @@
   --line:#e6e8df;
   --green:#daf387;
   --green-dark:#426036;
+  --text-soft:#5b6b4d;
+  --text-link:#4f6b34;
+  --control-line:#7f906e;
   --font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   color-scheme: light;
 }
@@ -54,6 +57,10 @@ button:focus-visible,
 a:focus-visible {
   outline: 3px solid #728c4e;
   outline-offset: 5px;
+}
+/* These links already have room around the text, so the focus ring stays close. */
+:is(.brand, .qr-download, .staff-back, .staff-portal-link, .site-footer a, .quick-footer a, .quick-footer button, .quick-finish > p > button):focus-visible {
+  outline-offset: 0;
 }
 input:focus-visible,
 textarea:focus-visible,
@@ -129,6 +136,8 @@ button {
   align-items: center;
   gap: 11px;
   width: max-content;
+  padding: 10px 0;
+  margin: -10px 0;
 }
 .brand-mark {
   width: 28px;
@@ -784,7 +793,7 @@ button {
 .field select,
 .field textarea {
   display: block;
-  border: 1px solid #dfe5d7;
+  border: 1px solid var(--control-line);
   border-radius: 7px;
   background: #fdfefa;
   width: 100%;
@@ -810,7 +819,7 @@ button {
 .field input:hover,
 .field select:hover,
 .field textarea:hover {
-  border-color: #c0ccaf;
+  border-color: var(--text-link);
 }
 .field input[aria-invalid=true],
 .field textarea[aria-invalid=true] {
@@ -1145,7 +1154,7 @@ button {
   border: 1px solid #f2d4c6;
   border-radius: 8px;
   font-size: 11px;
-  color: #a46148;
+  color: #96523c;
   line-height: 1.7;
   margin-top: 20px;
 }
@@ -1178,7 +1187,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #8e9d7a;
+  color: #6f815b;
 }
 .success-card {
   display: flex;
@@ -2274,7 +2283,7 @@ button {
 }
 .section-description {
   font-size: 13px;
-  color: #76816b;
+  color: var(--text-soft);
 }
 .service-title {
   font-size: 15px;
@@ -2340,11 +2349,11 @@ button {
 .field input::placeholder,
 .field textarea::placeholder {
   font-size: 12px;
-  color: #89967b;
+  color: var(--text-soft);
 }
 .field-hint {
   font-size: 11px;
-  color: #778568;
+  color: var(--text-soft);
 }
 .field-error {
   font-size: 12px !important;
@@ -2414,10 +2423,10 @@ button {
 }
 .site-footer,
 .site-footer button {
-  font-size: 10px;
+  font-size: 11px;
 }
 .site-footer {
-  color: #7b876d;
+  color: var(--text-soft);
 }
 .success-content > p:not(.eyebrow) {
   font-size: 14px;
@@ -2641,7 +2650,7 @@ button {
   }
   .site-footer,
   .site-footer button {
-    font-size: 9px;
+    font-size: 11px;
   }
   .below-form {
     font-size: 9px;
@@ -2706,7 +2715,7 @@ button {
   border-radius: 5px;
   font-size: 10px;
   font-weight: 650;
-  color: #758267;
+  color: var(--text-soft);
 }
 .language-switch button[aria-pressed=true] {
   background: #e4edce;
@@ -3271,8 +3280,8 @@ html[lang=vi] .hero .eyebrow {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 9px;
-  letter-spacing: 1.1px;
+  font-size: 11px;
+  letter-spacing: .8px;
   color: #778b60;
 }
 .qr-share-copy h2 {
@@ -3295,8 +3304,8 @@ html[lang=vi] .hero .eyebrow {
   gap: 7px;
   color: #627c48;
   font-size: 11px;
-  padding: 6px 0;
-  margin-top: 12px;
+  padding: 12px 0;
+  margin: 6px 0 -6px;
 }
 .qr-download:hover {
   text-decoration: underline;
@@ -3321,8 +3330,10 @@ html[lang=vi] .hero .eyebrow {
   color: #7e8c6f;
 }
 .site-footer a {
-  color: #7b8c69;
-  font-size: 10px;
+  color: var(--text-soft);
+  font-size: 11px;
+  padding: 12px 0;
+  margin: -12px 0;
 }
 .staff-main {
   max-width: 1020px;
@@ -3334,9 +3345,10 @@ html[lang=vi] .hero .eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: #7c8d6b;
+  color: var(--text-soft);
   font-size: 11px;
-  padding: 5px 0;
+  padding: 12px 0;
+  margin: -7px 0;
 }
 .staff-back:hover {
   color: #405b2d;
@@ -3345,9 +3357,9 @@ html[lang=vi] .hero .eyebrow {
   margin: 35px 0 32px;
 }
 .staff-heading > .eyebrow {
-  color: #7b915e;
-  font-size: 9px;
-  letter-spacing: 1.2px;
+  color: var(--text-link);
+  font-size: 11px;
+  letter-spacing: .9px;
 }
 .staff-heading h1 {
   font-size: 43px;
@@ -3358,7 +3370,7 @@ html[lang=vi] .hero .eyebrow {
 .staff-heading > p:last-child {
   font-size: 13px;
   line-height: 1.8;
-  color: #7a896c;
+  color: var(--text-soft);
 }
 .staff-login {
   max-width: 450px;
@@ -3380,7 +3392,7 @@ html[lang=vi] .hero .eyebrow {
   align-items: center;
   gap: 10px;
   font-size: 12px;
-  color: #879675;
+  color: var(--text-soft);
   padding: 30px 0;
 }
 .staff-portal-link {
@@ -3388,9 +3400,9 @@ html[lang=vi] .hero .eyebrow {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin: 18px auto 0;
-  padding: 4px 0;
-  color: #7b915d;
+  margin: 11px auto -7px;
+  padding: 11px 0;
+  color: var(--text-link);
   font-size: 10px;
   text-align: center;
   line-height: 1.7;
@@ -3424,13 +3436,13 @@ html[lang=vi] .hero .eyebrow {
   margin: 25px auto 17px;
 }
 .qr-destination {
-  color: #7e8e6c;
+  color: var(--text-soft);
   font-size: 11px;
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
 .staff-updated {
-  color: #849775;
+  color: var(--text-soft);
   font-size: 10px;
   line-height: 1.8;
   margin: 12px 0 0;
@@ -3442,7 +3454,7 @@ html[lang=vi] .hero .eyebrow {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #84986f;
+  color: var(--text-soft);
   font-size: 10px;
 }
 .staff-identity > span {
@@ -3456,8 +3468,9 @@ html[lang=vi] .hero .eyebrow {
 .staff-identity > button {
   display: flex;
   align-items: center;
-  padding: 5px;
-  color: #80956a;
+  padding: 13px;
+  margin: -8px;
+  color: var(--text-link);
 }
 .staff-editor {
   padding: 28px;
@@ -3479,12 +3492,12 @@ html[lang=vi] .hero .eyebrow {
   justify-content: center;
   gap: 7px;
   font-size: 11px;
-  color: #80936a;
+  color: var(--text-soft);
   flex: 1;
 }
 .staff-mode-options button[aria-pressed=true] {
   background: #eef5e2;
-  color: #5f7d40;
+  color: var(--text-link);
   border-color: #b9ce9a;
 }
 .staff-upload {
@@ -3503,7 +3516,7 @@ html[lang=vi] .hero .eyebrow {
   border: 0;
   padding: 7px 9px;
   border-radius: 5px;
-  color: #688348;
+  color: var(--text-link);
   margin-right: 9px;
   font: inherit;
   cursor: pointer;
@@ -3515,7 +3528,7 @@ html[lang=vi] .hero .eyebrow {
   font-size: 12px;
   margin-top: 20px;
   padding: 8px 0;
-  color: #6c874d;
+  color: var(--text-link);
 }
 .candidate-preview {
   background: #f6f9ef;
@@ -3536,7 +3549,7 @@ html[lang=vi] .hero .eyebrow {
 }
 .candidate-preview p {
   font-size: 11px;
-  color: #7d9365;
+  color: var(--text-soft);
   overflow-wrap: anywhere;
   line-height: 1.8;
 }
@@ -3544,17 +3557,17 @@ html[lang=vi] .hero .eyebrow {
   display: block;
   margin-top: 12px;
   font-size: 10px;
-  color: #869d6c;
+  color: var(--text-soft);
 }
 .staff-editor .form-actions {
   align-items: center;
   flex-wrap: wrap;
 }
 .staff-editor .form-actions > p {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.8;
-  color: #7f9469;
-  max-width: 150px;
+  color: var(--text-soft);
+  max-width: 165px;
 }
 .staff-editor .primary-button {
   gap: 10px;
@@ -3568,7 +3581,7 @@ html[lang=vi] .hero .eyebrow {
   align-items: center;
   gap: 8px;
   background: #eaf4da;
-  color: #6e8c49;
+  color: var(--text-link);
   padding: 15px 18px;
   border: 1px solid #d2e5b4;
   border-radius: 8px;
@@ -3658,9 +3671,8 @@ html[lang=vi] .hero .eyebrow {
     line-height: 1.8;
   }
   .qr-share-eyebrow {
-    font-size: 7px;
-    letter-spacing: .7px;
-    line-height: 1.8;
+    letter-spacing: .4px;
+    line-height: 1.6;
   }
   .qr-share-eyebrow svg {
     flex-shrink: 0;
@@ -3709,8 +3721,7 @@ html[lang=vi] .hero .eyebrow {
     font-size: 10px;
   }
   .staff-editor .form-actions > p {
-    max-width: 120px;
-    font-size: 9px;
+    max-width: 145px;
   }
   .staff-editor .primary-button {
     gap: 7px;
